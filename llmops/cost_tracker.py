@@ -1,9 +1,9 @@
 # llmops/cost_tracker.py
 """
-APIコスト追跡
+API cost tracking
 
-Gemini APIの使用量とコストを記録・集計します。
-無料枠の残量を把握して上限に近づいたらアラートを出します。
+Records and aggregates Gemini API usage and cost.
+Tracks the remaining free tier and raises an alert when nearing the limit.
 """
 import json
 import time
@@ -13,11 +13,11 @@ from pathlib import Path
 
 COST_LOG_FILE = "llmops/cost_log.json"
 
-# Gemini APIの料金（2026年6月時点の無料枠目安）
+# Gemini API pricing (approx. free tier as of June 2026)
 PRICING = {
     "gemini-2.5-flash": {
-        "input_per_1k_tokens": 0.0,   # 無料枠内
-        "output_per_1k_tokens": 0.0,  # 無料枠内
+        "input_per_1k_tokens": 0.0,   # Within the free tier
+        "output_per_1k_tokens": 0.0,  # Within the free tier
         "free_tier_requests_per_day": 20,
     },
     "gemini-embedding-001": {
@@ -28,7 +28,7 @@ PRICING = {
 
 
 def load_cost_log() -> dict:
-    """コストログを読み込む"""
+    """Load the cost log"""
     if Path(COST_LOG_FILE).exists():
         with open(COST_LOG_FILE, "r") as f:
             return json.load(f)
@@ -36,14 +36,14 @@ def load_cost_log() -> dict:
 
 
 def save_cost_log(log: dict):
-    """コストログを保存する"""
+    """Save the cost log"""
     Path(COST_LOG_FILE).parent.mkdir(exist_ok=True)
     with open(COST_LOG_FILE, "w") as f:
         json.dump(log, f, indent=2)
 
 
 def record_request(model: str, input_tokens: int = 0, output_tokens: int = 0):
-    """APIリクエストを記録する"""
+    """Record an API request"""
     log = load_cost_log()
     today = date.today().isoformat()
 
@@ -62,7 +62,7 @@ def record_request(model: str, input_tokens: int = 0, output_tokens: int = 0):
 
 
 def get_daily_summary(target_date: str = None) -> dict:
-    """日次サマリーを返す"""
+    """Return the daily summary"""
     log = load_cost_log()
     target = target_date or date.today().isoformat()
 
@@ -76,7 +76,7 @@ def get_daily_summary(target_date: str = None) -> dict:
         if model in PRICING:
             limit = PRICING[model].get("free_tier_requests_per_day", 0)
             if limit > 0 and stats["requests"] >= limit * 0.8:
-                warnings.append(f"{model}: 無料枠の{stats['requests']}/{limit}リクエスト使用（{stats['requests']/limit*100:.0f}%）")
+                warnings.append(f"{model}: used {stats['requests']}/{limit} free-tier requests ({stats['requests']/limit*100:.0f}%)")
 
     return {
         "date": target,
@@ -87,35 +87,35 @@ def get_daily_summary(target_date: str = None) -> dict:
 
 
 def print_cost_report():
-    """コストレポートを表示する"""
+    """Print the cost report"""
     summary = get_daily_summary()
-    print(f"\n=== APIコストレポート ({summary['date']}) ===\n")
+    print(f"\n=== API cost report ({summary['date']}) ===\n")
 
     if not summary["models"]:
-        print("  本日のAPIリクエスト記録なし")
+        print("  No API requests recorded today")
         return
 
     for model, stats in summary["models"].items():
-        limit = PRICING.get(model, {}).get("free_tier_requests_per_day", "不明")
+        limit = PRICING.get(model, {}).get("free_tier_requests_per_day", "unknown")
         print(f"  {model}:")
-        print(f"    リクエスト数: {stats['requests']} / {limit}")
+        print(f"    Requests: {stats['requests']} / {limit}")
         if stats.get("input_tokens"):
-            print(f"    入力トークン: {stats['input_tokens']:,}")
+            print(f"    Input tokens: {stats['input_tokens']:,}")
         if stats.get("output_tokens"):
-            print(f"    出力トークン: {stats['output_tokens']:,}")
+            print(f"    Output tokens: {stats['output_tokens']:,}")
 
-    print(f"\n  合計リクエスト: {summary['total_requests']}")
+    print(f"\n  Total requests: {summary['total_requests']}")
 
     if summary["warnings"]:
-        print("\n  ⚠️  警告:")
+        print("\n  ⚠️  Warnings:")
         for warning in summary["warnings"]:
             print(f"    - {warning}")
     else:
-        print("\n  ✅ 無料枠内で運用中")
+        print("\n  ✅ Running within the free tier")
 
 
 if __name__ == "__main__":
-    # テスト用のダミーデータを記録
+    # Record dummy test data
     record_request("gemini-2.5-flash", input_tokens=150, output_tokens=80)
     record_request("gemini-2.5-flash", input_tokens=200, output_tokens=120)
     record_request("gemini-embedding-001", input_tokens=50)

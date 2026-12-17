@@ -4,35 +4,35 @@ from fastmcp import Client
 
 
 async def test_http_server():
-    """HTTPモードのMCPサーバーをテストする"""
+    """Test the MCP server in HTTP mode"""
 
-    # stdioモード: async with Client("mcp_server/server.py") as client:
-    # HTTPモード:  async with Client("http://localhost:8000/mcp") as client:
-    # ← URLを渡すだけで自動的にHTTPトランスポートを使う
+    # stdio mode: async with Client("mcp_server/server.py") as client:
+    # HTTP mode:  async with Client("http://localhost:8000/mcp") as client:
+    # ← passing a URL automatically uses the HTTP transport
     async with Client("http://localhost:8000/mcp") as client:
 
-        # ツール一覧の確認（stdioと全く同じAPI）
+        # List the tools (exactly the same API as stdio)
         tools = await client.list_tools()
-        print("=== 利用可能なツール ===")
+        print("=== Available tools ===")
         for tool in tools:
             print(f"  - {tool.name}: {tool.description[:40]}...")
 
-        # ツールの実行テスト
-        print("\n=== list_categories のテスト ===")
+        # Tool execution test
+        print("\n=== Testing list_categories ===")
         result = await client.call_tool("list_categories", {})
         print(result)
 
-        print("\n=== search_documents のテスト ===")
+        print("\n=== Testing search_documents ===")
         result = await client.call_tool(
             "search_documents",
-            {"query": "機械学習の評価指標", "top_k": 2}
+            {"query": "machine learning evaluation metrics", "top_k": 2}
         )
         print(result)
 
-        print("\n=== search_by_category のテスト ===")
+        print("\n=== Testing search_by_category ===")
         result = await client.call_tool(
             "search_by_category",
-            {"query": "モデル評価", "category": "ML", "top_k": 2}
+            {"query": "model evaluation", "category": "ML", "top_k": 2}
         )
         print(result)
 

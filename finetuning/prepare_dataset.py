@@ -1,9 +1,9 @@
 # finetuning/prepare_dataset.py
 """
-Fine-tuning用データセットの準備
+Prepare the fine-tuning dataset
 
-pgvectorに格納したドキュメントをもとに、
-質問→回答のペアを作成します。
+Builds question → answer pairs
+from the documents stored in pgvector.
 """
 import sys
 import os
@@ -24,88 +24,88 @@ conn = psycopg2.connect(
 )
 cur = conn.cursor()
 
-# ── 手動で作成した質問・回答ペア ──────────────────────────────
-# Fine-tuningには高品質なデータが最重要
-# 実務では100〜1000件程度を手動で作成する
+# ── Hand-written question/answer pairs ────────────────────────
+# High-quality data is what matters most for fine-tuning
+# In practice, write around 100–1000 examples by hand
 TRAINING_DATA = [
     {
-        "instruction": "F1スコアとは何ですか？簡潔に説明してください。",
+        "instruction": "What is the F1 score? Explain briefly.",
         "input": "",
-        "output": "F1スコアはPrecision（適合率）とRecall（再現率）の調和平均です。"
-                  "F1 = 2 × Precision × Recall ÷ (Precision + Recall) で計算します。"
-                  "クラス不均衡がある場合に特に有効な評価指標です。",
+        "output": "The F1 score is the harmonic mean of Precision and Recall."
+                  " computed as F1 = 2 × Precision × Recall ÷ (Precision + Recall)."
+                  " It is especially useful when classes are imbalanced.",
     },
     {
-        "instruction": "scikit-learnでクロスバリデーションを実行するコードを教えてください。",
+        "instruction": "Show me code that runs cross-validation with scikit-learn.",
         "input": "",
         "output": "from sklearn.model_selection import cross_val_score\n"
                   "from sklearn.ensemble import RandomForestClassifier\n\n"
                   "model = RandomForestClassifier()\n"
                   "scores = cross_val_score(model, X, y, cv=5, scoring='f1')\n"
-                  "print(f'F1スコア: {scores.mean():.3f} ± {scores.std():.3f}')",
+                  "print(f'F1 score: {scores.mean():.3f} ± {scores.std():.3f}')",
     },
     {
-        "instruction": "Pandasで欠損値を処理する主な方法を教えてください。",
+        "instruction": "What are the main ways to handle missing values in Pandas?",
         "input": "",
-        "output": "主な方法は3つあります。\n"
-                  "1. 削除: df.dropna() で欠損値を含む行を削除\n"
-                  "2. 補完: df.fillna(値) で特定の値に置換（平均値・中央値など）\n"
-                  "3. 補間: df.interpolate() で前後の値から補間\n"
-                  "数値列は平均値補完、カテゴリ列は最頻値補完が一般的です。",
+        "output": "There are three main approaches.\n"
+                  "1. Drop: df.dropna() removes rows that contain missing values\n"
+                  "2. Fill: df.fillna(value) replaces them with a specific value (mean, median, etc.)\n"
+                  "3. Interpolate: df.interpolate() fills them from neighboring values\n"
+                  "Mean imputation for numeric columns and mode imputation for categorical columns are common.",
     },
     {
-        "instruction": "AWSのEC2コストを削減する方法を3つ挙げてください。",
+        "instruction": "Give three ways to reduce AWS EC2 costs.",
         "input": "",
-        "output": "1. スポットインスタンスの活用: オンデマンドより最大90%安く利用できます。"
-                  "中断可能なバッチ処理に最適です。\n"
-                  "2. リザーブドインスタンス: 1〜3年の契約で最大75%割引になります。\n"
-                  "3. 不要リソースの削除: 未使用のEBSボリューム・EIP・スナップショットを定期的に削除します。",
+        "output": "1. Use spot instances: up to 90% cheaper than on-demand."
+                  " Ideal for interruptible batch jobs.\n"
+                  "2. Reserved instances: up to 75% off with a 1–3 year commitment.\n"
+                  "3. Delete unused resources: regularly remove unused EBS volumes, EIPs and snapshots.",
     },
     {
-        "instruction": "KubernetesのPodとは何ですか？",
+        "instruction": "What is a Kubernetes Pod?",
         "input": "",
-        "output": "PodはKubernetesの最小デプロイ単位です。\n"
-                  "1つ以上のコンテナをまとめたグループで、同じノード上で動作し、\n"
-                  "ストレージ・ネットワーク・実行仕様を共有します。\n"
-                  "YAMLのマニフェストファイルで定義します。",
+        "output": "A Pod is the smallest deployable unit in Kubernetes.\n"
+                  "It is a group of one or more containers that run on the same node\n"
+                  "and share storage, network and runtime specifications.\n"
+                  "It is defined in a YAML manifest file.",
     },
-    # データを増やす（実務では100件以上推奨）
+    # Add more data (100+ examples recommended in practice)
     {
-        "instruction": "機械学習のPrecisionとRecallの違いを教えてください。",
+        "instruction": "Explain the difference between Precision and Recall in machine learning.",
         "input": "",
-        "output": "Precision（適合率）: 陽性と予測したもののうち実際に陽性だった割合。"
-                  "TP / (TP + FP) で計算します。誤検知を減らしたい場合に重視します。\n"
-                  "Recall（再現率）: 実際の陽性のうち正しく検出できた割合。"
-                  "TP / (TP + FN) で計算します。見逃しを減らしたい場合に重視します。",
-    },
-    {
-        "instruction": "PandasのDataFrameで特定の列を選択する方法は？",
-        "input": "",
-        "output": "列の選択方法は複数あります。\n"
-                  "単一列: df['列名'] または df.列名\n"
-                  "複数列: df[['列名1', '列名2']]\n"
-                  "条件付き: df.loc[条件, '列名'] または df.iloc[行番号, 列番号]",
+        "output": "Precision: the share of predicted positives that were actually positive."
+                  " Calculated as TP / (TP + FP). Prioritize it when you want fewer false positives.\n"
+                  "Recall: the share of actual positives that were correctly detected."
+                  " Calculated as TP / (TP + FN). Prioritize it when you want fewer missed cases.",
     },
     {
-        "instruction": "AWSのS3とEBSの違いを教えてください。",
+        "instruction": "How do I select specific columns from a Pandas DataFrame?",
         "input": "",
-        "output": "S3（Simple Storage Service）: オブジェクトストレージ。"
-                  "ファイルをキーで管理。スケーラブルで安価。静的ファイル・バックアップ向け。\n"
-                  "EBS（Elastic Block Store）: ブロックストレージ。"
-                  "EC2インスタンスにアタッチして使うHDD/SSD。"
-                  "データベース・OSディスクなどに使用。",
+        "output": "There are several ways to select columns.\n"
+                  "Single column: df['column_name'] or df.column_name\n"
+                  "Multiple columns: df[['column1', 'column2']]\n"
+                  "Conditional: df.loc[condition, 'column_name'] or df.iloc[row_index, column_index]",
+    },
+    {
+        "instruction": "Explain the difference between AWS S3 and EBS.",
+        "input": "",
+        "output": "S3 (Simple Storage Service): object storage."
+                  " Files are managed by key. Scalable and cheap. Suited to static files and backups.\n"
+                  "EBS (Elastic Block Store): block storage."
+                  " An HDD/SSD attached to an EC2 instance."
+                  " Used for databases, OS disks and similar.",
     },
 ]
 
 
 def save_dataset(data: list[dict], output_file: str):
-    """データセットをJSONL形式で保存する"""
-    # 学習用（80%）と検証用（20%）に分割
+    """Save the dataset in JSONL format"""
+    # Split into training (80%) and validation (20%)
     split_idx = int(len(data) * 0.8)
     train_data = data[:split_idx]
     val_data = data[split_idx:]
 
-    # JSONLファイルとして保存
+    # Save as a JSONL file
     train_file = output_file.replace(".jsonl", "_train.jsonl")
     val_file = output_file.replace(".jsonl", "_val.jsonl")
 
@@ -117,13 +117,13 @@ def save_dataset(data: list[dict], output_file: str):
         for item in val_data:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
-    print(f"学習データ: {len(train_data)}件 → {train_file}")
-    print(f"検証データ: {len(val_data)}件 → {val_file}")
+    print(f"Training data: {len(train_data)} examples → {train_file}")
+    print(f"Validation data: {len(val_data)} examples → {val_file}")
     return train_file, val_file
 
 
 def format_prompt(item: dict) -> str:
-    """Alpacaフォーマットに変換する"""
+    """Convert to the Alpaca format"""
     if item["input"]:
         return (
             f"### Instruction:\n{item['instruction']}\n\n"
@@ -139,12 +139,12 @@ def format_prompt(item: dict) -> str:
 if __name__ == "__main__":
     os.makedirs("finetuning", exist_ok=True)
 
-    print(f"データセット件数: {len(TRAINING_DATA)}")
-    print("\n--- サンプル ---")
+    print(f"Dataset size: {len(TRAINING_DATA)}")
+    print("\n--- Sample ---")
     print(format_prompt(TRAINING_DATA[0]))
 
     train_file, val_file = save_dataset(
         TRAINING_DATA,
         "finetuning/dataset.jsonl"
     )
-    print("\nデータセット準備完了")
+    print("\nDataset ready")

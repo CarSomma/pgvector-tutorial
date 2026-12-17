@@ -14,11 +14,11 @@ conn = psycopg2.connect(
 )
 cur = conn.cursor()
 
-# pgvector拡張を有効化（初回のみ必要）
+# Enable the pgvector extension (only needed the first time)
 cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
 
-# ドキュメントテーブルを作成
-# vector(768) は text-embedding-004 の次元数
+# Create the documents table
+# vector(768) is the dimension of text-embedding-004
 cur.execute("""
     CREATE TABLE IF NOT EXISTS documents (
         id          SERIAL PRIMARY KEY,
@@ -34,4 +34,4 @@ conn.commit()
 cur.close()
 conn.close()
 
-print("テーブル作成完了")
+print("Table created")

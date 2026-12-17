@@ -70,19 +70,19 @@ tools = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
             name="search_documents",
-            description="ドキュメントをVector DBから検索する。",
+            description="Search documents in the vector DB.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query"],
             ),
         ),
         types.FunctionDeclaration(
             name="list_categories",
-            description="DBのカテゴリ一覧を取得する。",
+            description="Get the list of categories in the DB.",
             parameters=types.Schema(type=types.Type.OBJECT, properties={}),
         ),
     ]
@@ -97,9 +97,9 @@ def dispatch(func_name: str, func_args: dict):
     return {"error": f"unknown function: {func_name}"}
 
 
-@observe(name="agent_step")  # ← 各ステップをトレース
+@observe(name="agent_step")  # ← trace each step
 def agent_step(contents: list, step_num: int) -> tuple:
-    """Agentの1ステップをトレース"""
+    """Trace one agent step"""
     for attempt in range(5):
         try:
             response = client.models.generate_content(
@@ -111,7 +111,7 @@ def agent_step(contents: list, step_num: int) -> tuple:
         except Exception as e:
             if ("503" in str(e) or "429" in str(e)) and attempt < 4:
                 wait = (attempt + 1) * 10
-                print(f"  リトライ {attempt+1}... {wait}秒待機")
+                print(f"  Retry {attempt+1}... waiting {wait}s")
                 time.sleep(wait)
             else:
                 raise
@@ -125,7 +125,7 @@ def agent_step(contents: list, step_num: int) -> tuple:
     if part.function_call:
         func_name = part.function_call.name
         func_args = dict(part.function_call.args)
-        # ステップのメタデータを記録
+        # Record step metadata
         langfuse.update_current_span(
             metadata={"step": step_num, "tool": func_name, "args": func_args}
         )
@@ -137,14 +137,14 @@ def agent_step(contents: list, step_num: int) -> tuple:
         return part, "final", candidates
 
 
-@observe(name="agent_pipeline")  # ← Agent全体をトレース
+@observe(name="agent_pipeline")  # ← trace the whole agent
 def run_agent(task: str, max_steps: int = 5) -> str:
-    """Agentパイプライン全体をトレース"""
+    """Trace the whole agent pipeline"""
     langfuse.update_current_span(
         metadata={"input": task, "tags": ["agent", "multi-step"]}
     )
 
-    print(f"\nタスク: {task}")
+    print(f"\nTask: {task}")
     contents = [types.Content(role="user", parts=[types.Part(text=task)])]
     step_count = 0
 
@@ -161,7 +161,7 @@ def run_agent(task: str, max_steps: int = 5) -> str:
             print(f"  → {func_name}({func_args})")
 
             result = dispatch(func_name, func_args)
-            print(f"  → {len(result) if isinstance(result, list) else result}件")
+            print(f"  → {len(result) if isinstance(result, list) else result} results")
 
             contents.append(
                 types.Content(role="model", parts=[types.Part(function_call=part.function_call)])
@@ -183,23 +183,23 @@ def run_agent(task: str, max_steps: int = 5) -> str:
             text_parts = [p.text for p in candidates[0].content.parts if hasattr(p, 'text') and p.text]
             answer = "\n".join(text_parts) if text_parts else ""
 
-            # 最終回答と使用ステップ数を記録
+            # Record the final answer and number of steps used
             langfuse.update_current_span(
                 metadata={"output": answer, "total_steps": step_count + 1}
             )
-            print(f"\n[完了] {step + 1}ステップで達成")
+            print(f"\n[Done] Completed in {step + 1} steps")
             return answer
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
-# ── 実行 ────────────────────────────────────────────────────────
+# ── Run ─────────────────────────────────────────────────────────
 if __name__ == "__main__":
     result = run_agent(
-        "まずカテゴリを確認して、MLカテゴリの評価指標について詳しく教えてください。"
+        "First check the categories, then explain the evaluation metrics in the ML category in detail."
     )
-    print(f"\n最終回答:\n{result[:200]}...")
+    print(f"\nFinal answer:\n{result[:200]}...")
 
     langfuse.flush()
-    print("\nLangfuseにトレースを送信しました")
-    print("https://cloud.langfuse.com でダッシュボードを確認してください")
+    print("\nSent traces to Langfuse")
+    print("Check the dashboard at https://cloud.langfuse.com")

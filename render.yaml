@@ -7,6 +7,6 @@ services:
     startCommand: python mcp_server/server_render.py
     envVars:
       - key: GEMINI_API_KEY
-        sync: false  # Renderのダッシュボードで手動設定
+        sync: false  # Set manually in the Render dashboard
       - key: DATABASE_URL
-        sync: false  # Renderのダッシュボードで手動設定
+        sync: false  # Set manually in the Render dashboard

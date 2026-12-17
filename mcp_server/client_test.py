@@ -4,45 +4,45 @@ from fastmcp import Client
 
 
 async def test_server():
-    """MCPサーバーのツールをPythonから直接テストする"""
+    """Test the MCP server's tools directly from Python"""
 
-    # stdioモードでサーバーに接続
-    # "mcp_server/server.py" を実行してサーバーを起動し接続する
+    # Connect to the server in stdio mode
+    # Run "mcp_server/server.py" to start the server and connect to it
     async with Client("mcp_server/server.py") as client:
 
-        # ── 利用可能なツール一覧を確認 ──────────────────────────
+        # ── List the available tools ────────────────────────────
         tools = await client.list_tools()
-        print("=== 利用可能なツール ===")
+        print("=== Available tools ===")
         for tool in tools:
             print(f"  - {tool.name}: {tool.description[:40]}...")
 
-        # ── Resourceの確認 ───────────────────────────────────────
+        # ── Check Resources ──────────────────────────────────────
         resources = await client.list_resources()
-        print("\n=== 利用可能なリソース ===")
+        print("\n=== Available resources ===")
         for resource in resources:
             print(f"  - {resource.uri}")
 
-        # ── ツールの実行テスト ────────────────────────────────────
-        print("\n=== list_categories のテスト ===")
+        # ── Tool execution test ───────────────────────────────────
+        print("\n=== Testing list_categories ===")
         result = await client.call_tool("list_categories", {})
         print(result)
 
-        print("\n=== search_documents のテスト ===")
+        print("\n=== Testing search_documents ===")
         result = await client.call_tool(
             "search_documents",
-            {"query": "機械学習の評価指標", "top_k": 2}
+            {"query": "machine learning evaluation metrics", "top_k": 2}
         )
         print(result)
 
-        print("\n=== search_by_category のテスト ===")
+        print("\n=== Testing search_by_category ===")
         result = await client.call_tool(
             "search_by_category",
-            {"query": "モデル評価", "category": "ML", "top_k": 2}
+            {"query": "model evaluation", "category": "ML", "top_k": 2}
         )
         print(result)
 
-        # ── Resourceの読み取り ────────────────────────────────────
-        print("\n=== Resource の読み取り ===")
+        # ── Read a Resource ───────────────────────────────────────
+        print("\n=== Reading a Resource ===")
         content = await client.read_resource("db://categories")
         print(content)
 

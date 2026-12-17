@@ -1,9 +1,9 @@
 # governance/risk_assessor.py
 """
-リスク評価モジュール
+Risk assessment module
 
-AIシステムのリスクを定量的に評価します。
-EU AI Actのリスクベースアプローチに対応。
+Quantitatively assesses the risks of AI systems.
+Follows the EU AI Act's risk-based approach.
 """
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,38 +13,38 @@ from datetime import datetime
 class RiskAssessment:
     system_id: str
     assessed_at: str
-    scores: dict[str, float]   # 各リスク項目のスコア（0.0〜1.0）
-    overall_risk: float        # 総合リスクスコア
+    scores: dict[str, float]   # Score for each risk item (0.0–1.0)
+    overall_risk: float        # Overall risk score
     risk_level: str            # low / medium / high / critical
-    mitigations: list[str]     # 推奨する対策
-    next_review: str           # 次回レビュー日
+    mitigations: list[str]     # Recommended mitigations
+    next_review: str           # Next review date
 
 
-# ── リスク評価チェックリスト ─────────────────────────────────
+# ── Risk assessment checklist ────────────────────────────────
 RISK_CRITERIA = {
     "data_privacy": {
-        "name": "データプライバシー",
-        "description": "個人情報・機密情報を扱うか",
+        "name": "Data privacy",
+        "description": "Does it handle personal or confidential data?",
         "weight": 0.25,
     },
     "decision_impact": {
-        "name": "意思決定への影響",
-        "description": "人間の重要な意思決定に影響するか",
+        "name": "Impact on decision-making",
+        "description": "Does it affect important human decisions?",
         "weight": 0.25,
     },
     "autonomy": {
-        "name": "自律性",
-        "description": "人間の介在なく自律的に動くか",
+        "name": "Autonomy",
+        "description": "Does it act autonomously without human involvement?",
         "weight": 0.20,
     },
     "bias_risk": {
-        "name": "バイアスリスク",
-        "description": "差別・偏見が生じるリスクがあるか",
+        "name": "Bias risk",
+        "description": "Is there a risk of discrimination or bias?",
         "weight": 0.15,
     },
     "explainability": {
-        "name": "説明可能性",
-        "description": "なぜそう回答したか説明できるか（低いほどリスク高）",
+        "name": "Explainability",
+        "description": "Can it explain why it answered that way? (lower = higher risk)",
         "weight": 0.15,
     },
 }
@@ -52,22 +52,22 @@ RISK_CRITERIA = {
 
 def assess_risk(
     system_id: str,
-    data_privacy: float = 0.1,       # 0.0=なし 1.0=高リスク
+    data_privacy: float = 0.1,       # 0.0=none 1.0=high risk
     decision_impact: float = 0.2,
     autonomy: float = 0.3,
     bias_risk: float = 0.1,
-    explainability: float = 0.7,     # 0.0=説明不可 1.0=完全説明可能
+    explainability: float = 0.7,     # 0.0=not explainable 1.0=fully explainable
 ) -> RiskAssessment:
     """
-    リスク評価を実行する
+    Run a risk assessment
 
     Args:
-        system_id: 評価するシステムのID
-        data_privacy: データプライバシーリスク（0.0〜1.0）
-        decision_impact: 意思決定への影響度（0.0〜1.0）
-        autonomy: 自律性（0.0〜1.0）
-        bias_risk: バイアスリスク（0.0〜1.0）
-        explainability: 説明可能性（高いほど安全）
+        system_id: ID of the system to assess
+        data_privacy: data privacy risk (0.0–1.0)
+        decision_impact: impact on decision-making (0.0–1.0)
+        autonomy: autonomy (0.0–1.0)
+        bias_risk: bias risk (0.0–1.0)
+        explainability: explainability (higher = safer)
 
     Returns:
         RiskAssessment
@@ -77,16 +77,16 @@ def assess_risk(
         "decision_impact": decision_impact,
         "autonomy": autonomy,
         "bias_risk": bias_risk,
-        "explainability": 1.0 - explainability,  # 説明可能性は逆転（高いほど安全）
+        "explainability": 1.0 - explainability,  # Explainability is inverted (higher = safer)
     }
 
-    # 重み付き平均でリスクスコアを計算
+    # Compute the risk score as a weighted average
     overall_risk = sum(
         scores[key] * RISK_CRITERIA[key]["weight"]
         for key in scores
     )
 
-    # リスクレベルの判定
+    # Determine the risk level
     if overall_risk < 0.2:
         risk_level = "low"
     elif overall_risk < 0.4:
@@ -96,22 +96,22 @@ def assess_risk(
     else:
         risk_level = "critical"
 
-    # 推奨対策の生成
+    # Generate recommended mitigations
     mitigations = []
     if scores["data_privacy"] > 0.5:
-        mitigations.append("個人情報のマスキング・匿名化を実装する")
+        mitigations.append("Implement masking and anonymization of personal data")
     if scores["decision_impact"] > 0.5:
-        mitigations.append("重要な意思決定には必ず人間のレビューを挟む")
+        mitigations.append("Always include human review for important decisions")
     if scores["autonomy"] > 0.5:
-        mitigations.append("自律実行の範囲を制限し、人間の承認ステップを追加する")
+        mitigations.append("Limit the scope of autonomous execution and add human approval steps")
     if scores["bias_risk"] > 0.3:
-        mitigations.append("学習データのバイアス検査・多様性確保を実施する")
+        mitigations.append("Check training data for bias and ensure diversity")
     if scores["explainability"] > 0.5:
-        mitigations.append("回答の根拠（参照ドキュメント）を必ず提示する")
+        mitigations.append("Always show the basis of the answer (referenced documents)")
     if not mitigations:
-        mitigations.append("現在のリスクレベルは許容範囲内です。定期レビューを継続してください。")
+        mitigations.append("The current risk level is acceptable. Continue regular reviews.")
 
-    # 次回レビュー日（リスクレベルに応じて設定）
+    # Next review date (set according to the risk level)
     from datetime import timedelta
     days = {"low": 180, "medium": 90, "high": 30, "critical": 7}
     next_review = (datetime.now() + timedelta(days=days[risk_level])).strftime("%Y-%m-%d")
@@ -128,25 +128,25 @@ def assess_risk(
 
 
 if __name__ == "__main__":
-    print("=== RAGシステムのリスク評価 ===\n")
+    print("=== RAG system risk assessment ===\n")
 
     assessment = assess_risk(
         system_id="rag-search-001",
-        data_privacy=0.1,       # 個人情報は扱わない
-        decision_impact=0.2,    # 参考情報提供のみ・最終判断は人間
-        autonomy=0.3,           # 一部自律的だが人間が確認
-        bias_risk=0.1,          # 技術ドキュメントのみ・バイアス低
-        explainability=0.8,     # 参照ドキュメントを提示できる
+        data_privacy=0.1,       # Does not handle personal data
+        decision_impact=0.2,    # Reference information only; humans make the final decision
+        autonomy=0.3,           # Partly autonomous, but a human checks
+        bias_risk=0.1,          # Technical documents only; low bias
+        explainability=0.8,     # Can show the referenced documents
     )
 
-    print(f"システムID: {assessment.system_id}")
-    print(f"総合リスクスコア: {assessment.overall_risk}")
-    print(f"リスクレベル: {assessment.risk_level.upper()}")
-    print(f"\n各項目スコア:")
+    print(f"System ID: {assessment.system_id}")
+    print(f"Overall risk score: {assessment.overall_risk}")
+    print(f"Risk level: {assessment.risk_level.upper()}")
+    print(f"\nScores per item:")
     for key, score in assessment.scores.items():
         name = RISK_CRITERIA[key]["name"]
         print(f"  {name}: {score:.2f}")
-    print(f"\n推奨対策:")
+    print(f"\nRecommended mitigations:")
     for mitigation in assessment.mitigations:
         print(f"  - {mitigation}")
-    print(f"\n次回レビュー: {assessment.next_review}")
+    print(f"\nNext review: {assessment.next_review}")

@@ -7,10 +7,10 @@ import os
 
 load_dotenv()
 
-# Gemini初期化
+# Initialize Gemini
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# DB接続
+# DB connection
 conn = psycopg2.connect(
     host=os.getenv("DB_HOST"),
     port=os.getenv("DB_PORT"),
@@ -63,30 +63,30 @@ def get_body(doc_id: int) -> str:
 
 
 def rag_answer(question: str, category: str = None) -> str:
-    """Vector DBで関連文書を取得し、LLMに回答させる"""
+    """Retrieve relevant documents from the vector DB and have the LLM answer"""
 
-    # Step 1: 関連ドキュメントを検索
+    # Step 1: search for relevant documents
     docs = search_with_filter(question, category=category, top_k=3)
 
     if not docs:
-        return "関連するドキュメントが見つかりませんでした。"
+        return "No relevant documents were found."
 
-    # Step 2: 検索結果をコンテキストとして整形
+    # Step 2: format the search results as context
     context = "\n\n".join([
         f"【{d['title']}】\n{get_body(d['id'])}"
         for d in docs
     ])
 
-    # Step 3: LLMに渡すプロンプトを構築
-    prompt = f"""以下のドキュメントを参考に、質問に答えてください。
+    # Step 3: build the prompt for the LLM
+    prompt = f"""Answer the question using the documents below.
 
-# 参考ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答（参考ドキュメントに基づいて簡潔に）"""
+# Answer (concise, based on the reference documents)"""
 
     response = client.models.generate_content(
        model="gemini-2.5-flash",
@@ -94,6 +94,6 @@ def rag_answer(question: str, category: str = None) -> str:
     )
     return response.text
 
-# 実行
-answer = rag_answer("F1スコアはどう計算しますか？")
+# Run
+answer = rag_answer("How is the F1 score calculated?")
 print(answer)

@@ -20,7 +20,7 @@ conn = psycopg2.connect(
 cur = conn.cursor()
 
 def generate_with_retry(contents, tools_obj, max_attempts=5):
-    """503/429エラー時に自動リトライするgenerate_contentラッパー"""
+    """generate_content wrapper that retries automatically on 503/429 errors"""
     for attempt in range(max_attempts):
         try:
             return client.models.generate_content(
@@ -31,7 +31,7 @@ def generate_with_retry(contents, tools_obj, max_attempts=5):
         except Exception as e:
             if ("503" in str(e) or "429" in str(e)) and attempt < max_attempts - 1:
                 wait = (attempt + 1) * 10
-                print(f"サーバー混雑、{wait}秒待ってリトライ ({attempt+1}/{max_attempts-1})...")
+                print(f"Server busy, retrying in {wait}s ({attempt+1}/{max_attempts-1})...")
                 time.sleep(wait)
             else:
                 raise
@@ -85,25 +85,25 @@ tools = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
             name="search_documents",
-            description="全カテゴリのドキュメントから関連情報を検索する。",
+            description="Search all categories of documents for relevant information.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query"],
             ),
         ),
         types.FunctionDeclaration(
             name="search_by_category",
-            description="特定カテゴリ（ML・Python・Cloud）のドキュメントだけを検索する。",
+            description="Search only the documents in a specific category (ML, Python, Cloud).",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "category": types.Schema(type=types.Type.STRING, description="カテゴリ名"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "category": types.Schema(type=types.Type.STRING, description="Category name"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query", "category"],
             ),
@@ -122,14 +122,14 @@ def dispatch(func_name: str, func_args: dict):
 
 def agent(question: str, max_steps: int = 5) -> str:
     """
-    LLMが自律的にツールを呼び出し続け、
-    最終回答を出すまでループする。
-    max_steps で無限ループを防ぐ。
+    The LLM keeps calling tools on its own
+    and loops until it produces a final answer.
+    max_steps prevents an infinite loop.
     """
-    print(f"\n質問: {question}")
+    print(f"\nQuestion: {question}")
     print("=" * 50)
 
-    # 会話履歴を蓄積していく
+    # Accumulate the conversation history
     contents = [types.Content(role="user", parts=[types.Part(text=question)])]
 
     for step in range(max_steps):
@@ -139,24 +139,24 @@ def agent(question: str, max_steps: int = 5) -> str:
 
         candidates = response.candidates
         if not candidates or not candidates[0].content or not candidates[0].content.parts:
-            return "（回答を取得できませんでした）"
+            return "(Could not get an answer)"
 
         part = candidates[0].content.parts[0]
 
         if part.function_call:
-            # ツール呼び出しが要求された → 実行して会話履歴に追加
+            # Tool call requested → execute it and add to the conversation history
             func_name = part.function_call.name
             func_args = dict(part.function_call.args)
-            print(f"ツール呼び出し: {func_name}({func_args})")
+            print(f"Tool call: {func_name}({func_args})")
 
             result = dispatch(func_name, func_args)
-            print(f"結果: {len(result)}件取得")
+            print(f"Results: {len(result)} retrieved")
 
-            # モデルのツール要求を履歴に追加
+            # Add the model's tool request to the history
             contents.append(
                 types.Content(role="model", parts=[types.Part(function_call=part.function_call)])
             )
-            # ツールの実行結果を履歴に追加
+            # Add the tool results to the history
             contents.append(
                 types.Content(
                     role="user",
@@ -170,17 +170,17 @@ def agent(question: str, max_steps: int = 5) -> str:
             )
 
         else:
-            # テキスト回答が返ってきた → ループ終了
+            # Got a text answer → end the loop
             text_parts = [p.text for p in candidates[0].content.parts if hasattr(p, 'text') and p.text]
-            print(f"\n最終回答（{step + 1}ステップで完了）:")
-            return "\n".join(text_parts) if text_parts else "（回答を取得できませんでした）"
+            print(f"\nFinal answer (completed in {step + 1} steps):")
+            return "\n".join(text_parts) if text_parts else "(Could not get an answer)"
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
-# ── 実行 ────────────────────────────────────────────────────────
+# ── Run ─────────────────────────────────────────────────────────
 answer = agent(
-    "機械学習の評価方法を教えてください。"
-    "まず全体を調べてから、MLカテゴリでも詳しく調べてください。"
+    "Tell me how to evaluate machine learning models."
+    " First search everything, then look into the ML category in detail too."
 )
 print(answer)

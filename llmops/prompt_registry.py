@@ -1,9 +1,9 @@
 # llmops/prompt_registry.py
 """
-プロンプトのバージョン管理
+Prompt version management
 
-プロンプトを変更するとRAGの回答品質が大きく変わります。
-どのバージョンのプロンプトを使っているかを追跡・管理します。
+Changing a prompt can greatly change RAG answer quality.
+Tracks and manages which prompt version is in use.
 """
 import json
 import hashlib
@@ -16,68 +16,68 @@ from dataclasses import dataclass, asdict
 class PromptVersion:
     version: str           # "v1.0.0"
     name: str              # "rag_answer_prompt"
-    template: str          # プロンプトテンプレート
-    description: str       # 変更内容の説明
-    created_at: str        # 作成日時
-    hash: str              # テンプレートのハッシュ値
+    template: str          # Prompt template
+    description: str       # Description of the change
+    created_at: str        # Created at
+    hash: str              # Template hash
 
 
 REGISTRY_FILE = "llmops/prompt_versions.json"
 
-# ── プロンプトテンプレートの定義 ──────────────────────────────
+# ── Prompt template definitions ───────────────────────────────
 PROMPTS = {
     "rag_answer": {
         "v1.0.0": {
-            "template": """以下のドキュメントを参考に、質問に答えてください。
+            "template": """Answer the question using the documents below.
 
-# 参考ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答""",
-            "description": "初期バージョン",
+# Answer""",
+            "description": "Initial version",
         },
         "v1.1.0": {
-            "template": """以下のドキュメントを参考に、質問に答えてください。
-ドキュメントに記載がない場合は「ドキュメントに記載がありません」と答えてください。
+            "template": """Answer the question using the documents below.
+If the documents do not cover it, answer "This is not covered in the documents."
 
-# 参考ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答（簡潔に、ドキュメントに基づいて）""",
-            "description": "ハルシネーション対策：ドキュメント外の情報を答えないよう明示",
+# Answer (concise, based on the documents)""",
+            "description": "Hallucination countermeasure: explicitly forbid answering with information outside the documents",
         },
         "v1.2.0": {
-            "template": """あなたはドキュメント検索アシスタントです。
-以下のドキュメントの内容のみに基づいて、質問に答えてください。
+            "template": """You are a document search assistant.
+Answer the question based only on the content of the documents below.
 
-制約:
-- ドキュメントに記載されていない情報は答えない
-- 推測や補完をしない
-- 不明な場合は「ドキュメントに記載がありません」と答える
+Constraints:
+- Do not answer with information that is not in the documents
+- Do not guess or fill in gaps
+- If unknown, answer "This is not covered in the documents."
 
-# 参考ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答""",
-            "description": "セキュリティ強化：役割・制約を明示したシステムプロンプト形式",
+# Answer""",
+            "description": "Security hardening: system-prompt format with explicit role and constraints",
         },
     }
 }
 
 
 def get_prompt(name: str, version: str = "latest") -> str:
-    """プロンプトテンプレートを取得する"""
+    """Get a prompt template"""
     if name not in PROMPTS:
-        raise ValueError(f"プロンプト '{name}' が見つかりません")
+        raise ValueError(f"Prompt '{name}' not found")
 
     versions = PROMPTS[name]
 
@@ -85,15 +85,15 @@ def get_prompt(name: str, version: str = "latest") -> str:
         version = sorted(versions.keys())[-1]
 
     if version not in versions:
-        raise ValueError(f"バージョン '{version}' が見つかりません")
+        raise ValueError(f"Version '{version}' not found")
 
     return versions[version]["template"]
 
 
 def list_versions(name: str) -> list[dict]:
-    """プロンプトのバージョン一覧を返す"""
+    """Return the list of prompt versions"""
     if name not in PROMPTS:
-        raise ValueError(f"プロンプト '{name}' が見つかりません")
+        raise ValueError(f"Prompt '{name}' not found")
 
     result = []
     for version, info in PROMPTS[name].items():
@@ -107,7 +107,7 @@ def list_versions(name: str) -> list[dict]:
 
 
 def compare_versions(name: str, v1: str, v2: str) -> dict:
-    """2つのバージョンの差分を比較する"""
+    """Compare the differences between two versions"""
     t1 = get_prompt(name, v1)
     t2 = get_prompt(name, v2)
 
@@ -125,17 +125,17 @@ def compare_versions(name: str, v1: str, v2: str) -> dict:
     }
 
 
-# ── 実行 ────────────────────────────────────────────────────────
+# ── Run ─────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    print("=== プロンプトバージョン一覧 ===\n")
+    print("=== Prompt versions ===\n")
     for version_info in list_versions("rag_answer"):
         print(f"  {version_info['version']} [{version_info['hash']}] - {version_info['description']}")
 
-    print("\n=== v1.0.0 → v1.2.0 の差分 ===")
+    print("\n=== Diff v1.0.0 → v1.2.0 ===")
     diff = compare_versions("rag_answer", "v1.0.0", "v1.2.0")
-    print(f"  追加行: {diff['added_lines']}行")
-    print(f"  削除行: {diff['removed_lines']}行")
-    print(f"  文字数変化: {diff['char_diff']:+d}文字")
+    print(f"  Lines added: {diff['added_lines']}")
+    print(f"  Lines removed: {diff['removed_lines']}")
+    print(f"  Character change: {diff['char_diff']:+d}")
 
-    print("\n=== 最新バージョン（v1.2.0）のプロンプト ===")
+    print("\n=== Prompt of the latest version (v1.2.0) ===")
     print(get_prompt("rag_answer", "latest"))

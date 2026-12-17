@@ -14,17 +14,17 @@ conn = psycopg2.connect(
 )
 cur = conn.cursor()
 
-# HNSWインデックスを作成
-# vector_cosine_ops = コサイン類似度で検索する指定
+# Create the HNSW index
+# vector_cosine_ops = search by cosine similarity
 cur.execute("""
     CREATE INDEX IF NOT EXISTS docs_embedding_idx
     ON documents
     USING hnsw (embedding vector_cosine_ops)
     WITH (
-        m = 16,              -- 各ノードの最大接続数（精度とメモリのトレードオフ）
-        ef_construction = 64 -- 構築時の探索幅（大きいほど精度↑・構築時間↑）
+        m = 16,              -- max connections per node (accuracy vs. memory trade-off)
+        ef_construction = 64 -- search width during build (higher = more accurate, slower build)
     );
 """)
 
 conn.commit()
-print("インデックス作成完了")
+print("Index created")

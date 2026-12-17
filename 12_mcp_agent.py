@@ -13,20 +13,20 @@ gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 
 async def run_agent(task: str):
-    """MCPサーバーのツールを使うエージェント"""
+    """Agent that uses the MCP server's tools"""
 
-    print(f"\nタスク: {task}")
+    print(f"\nTask: {task}")
     print("=" * 60)
 
-    # MCPサーバーに接続してツール定義を取得
+    # Connect to the MCP server and fetch the tool definitions
     async with Client("mcp_server/server.py") as mcp_client:
 
-        # ── MCPからツール定義を自動取得 ──────────────────────────
-        # Tool Useでは types.FunctionDeclaration を手書きしていたが
-        # MCPではサーバーから自動でスキーマを取得できる
+        # ── Fetch tool definitions from MCP automatically ────────
+        # With Tool Use we wrote types.FunctionDeclaration by hand, but
+        # In MCP the schema can be fetched automatically from the server
         mcp_tools = await mcp_client.list_tools()
 
-        # MCPのツール定義をGemini用に変換する
+        # Convert MCP tool definitions to the Gemini format
         gemini_tools = types.Tool(
             function_declarations=[
                 types.FunctionDeclaration(
@@ -53,15 +53,15 @@ async def run_agent(task: str):
             ]
         )
 
-        print(f"MCPサーバーから{len(mcp_tools)}個のツールを取得しました")
+        print(f"Fetched {len(mcp_tools)} tools from the MCP server")
 
-        # ── Agenticループ ─────────────────────────────────────────
+        # ── Agentic loop ──────────────────────────────────────────
         contents = [types.Content(role="user", parts=[types.Part(text=task)])]
 
         for step in range(8):
             print(f"\n[Step {step + 1}]")
 
-            # リトライ処理
+            # Retry logic
             response = None
             for attempt in range(5):
                 try:
@@ -74,14 +74,14 @@ async def run_agent(task: str):
                 except Exception as e:
                     if ("503" in str(e) or "429" in str(e)) and attempt < 4:
                         wait = (attempt + 1) * 10
-                        print(f"  サーバー混雑、{wait}秒待ってリトライ...")
+                        print(f"  Server busy, retrying in {wait}s...")
                         time.sleep(wait)
                     else:
                         raise
 
             candidates = response.candidates
             if not candidates or not candidates[0].content or not candidates[0].content.parts:
-                return "（回答を取得できませんでした）"
+                return "(Could not get an answer)"
 
             part = candidates[0].content.parts[0]
 
@@ -90,8 +90,8 @@ async def run_agent(task: str):
                 func_args = dict(part.function_call.args)
                 print(f"  → {func_name}({func_args})")
 
-                # Tool Useでは dispatch() で直接関数を呼んでいたが
-                # MCPではサーバー経由でツールを実行する
+                # With Tool Use we called functions directly via dispatch(), but
+                # In MCP tools are executed via the server
                 result = await mcp_client.call_tool(func_name, func_args)
                 print(f"  → {len(result) if isinstance(result, list) else result}")
 
@@ -118,18 +118,18 @@ async def run_agent(task: str):
                     p.text for p in candidates[0].content.parts
                     if hasattr(p, 'text') and p.text
                 ]
-                print(f"\n[完了] {step + 1}ステップで達成")
+                print(f"\n[Done] Completed in {step + 1} steps")
                 return "\n".join(text_parts)
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
-# ── 実行 ────────────────────────────────────────────────────────
+# ── Run ─────────────────────────────────────────────────────────
 async def main():
     result = await run_agent(
-        "まずカテゴリを確認して、MLカテゴリの評価指標について詳しく教えてください。"
+        "First check the categories, then explain the evaluation metrics in the ML category in detail."
     )
-    print(f"\n最終回答:\n{result}")
+    print(f"\nFinal answer:\n{result}")
 
 
 if __name__ == "__main__":

@@ -8,12 +8,12 @@ import os
 
 load_dotenv()
 
-# ── FastMCPサーバーの初期化 ──────────────────────────────────
-# stdioと全く同じ初期化 — 起動方法だけが違う
+# ── Initialize the FastMCP server ────────────────────────────
+# Exactly the same initialization as stdio — only how it is started differs
 mcp = FastMCP(
     name="pgvector-search-http",
-    instructions="pgvectorを使ったドキュメント検索サーバーです（HTTPモード）。"
-                 "機械学習・Python・クラウドに関するドキュメントを検索できます。"
+    instructions="A document search server using pgvector (HTTP mode)."
+                 " It can search documents about machine learning, Python and the cloud."
 )
 
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -43,14 +43,14 @@ def get_embedding(text: str) -> list[float]:
 @mcp.tool
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
     """
-    全カテゴリのドキュメントからクエリに関連するものを検索する。
+    Search documents in all categories for those relevant to the query.
 
     Args:
-        query: 検索クエリ
-        top_k: 取得するドキュメント数（デフォルト: 3）
+        query: search query
+        top_k: number of documents to retrieve (default: 3)
 
     Returns:
-        タイトル・本文・カテゴリ・類似度スコアのリスト
+        List of title, content, category and similarity score
     """
     query_embedding = get_embedding(query)
     cur.execute("""
@@ -70,15 +70,15 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
 @mcp.tool
 def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
     """
-    特定カテゴリのドキュメントだけを検索する。
+    Search documents in a specific category only.
 
     Args:
-        query: 検索クエリ
-        category: カテゴリ名（ML / Python / Cloud）
-        top_k: 取得するドキュメント数（デフォルト: 3）
+        query: search query
+        category: category name (ML / Python / Cloud)
+        top_k: number of documents to retrieve (default: 3)
 
     Returns:
-        タイトル・本文・カテゴリ・類似度スコアのリスト
+        List of title, content, category and similarity score
     """
     query_embedding = get_embedding(query)
     cur.execute("""
@@ -99,10 +99,10 @@ def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
 @mcp.tool
 def list_categories() -> list[dict]:
     """
-    DBに存在するカテゴリとドキュメント数の一覧を返す。
+    Return the list of categories in the DB and their document counts.
 
     Returns:
-        カテゴリ名とドキュメント数のリスト
+        List of category names and document counts
     """
     cur.execute("""
         SELECT category, COUNT(*) as count
@@ -123,15 +123,15 @@ def get_categories_resource() -> str:
         ORDER BY count DESC;
     """)
     rows = cur.fetchall()
-    lines = [f"- {r[0]}: {r[1]}件" for r in rows]
-    return "利用可能なカテゴリ:\n" + "\n".join(lines)
+    lines = [f"- {r[0]}: {r[1]} documents" for r in rows]
+    return "Available categories:\n" + "\n".join(lines)
 
 
-# ── HTTPモードで起動 ──────────────────────────────────────────
-# stdioモードとの違いはここだけ
+# ── Start in HTTP mode ────────────────────────────────────────
+# This is the only difference from stdio mode
 if __name__ == "__main__":
     mcp.run(
-        transport="streamable-http",  # HTTPモードを指定
-        host="0.0.0.0",               # 全インターフェースで待ち受け（ローカルのみなら127.0.0.1）
-        port=8000,                    # ポート番号
+        transport="streamable-http",  # Use HTTP mode
+        host="0.0.0.0",               # Listen on all interfaces (use 127.0.0.1 for local only)
+        port=8000,                    # Port number
     )

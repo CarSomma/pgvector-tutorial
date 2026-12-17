@@ -53,18 +53,18 @@ def search(query: str, top_k: int = 3) -> list[dict]:
 
 
 def rag_answer(question: str) -> tuple[str, list[dict]]:
-    """RAGで回答を生成し、使用したドキュメントも返す"""
+    """Generate an answer with RAG and also return the documents used"""
     docs = search(question, top_k=3)
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in docs])
-    prompt = f"""以下のドキュメントを参考に、質問に答えてください。
+    prompt = f"""Answer the question using the documents below.
 
-# 参考ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答（参考ドキュメントに基づいて簡潔に）"""
+# Answer (concise, based on the reference documents)"""
 
     for attempt in range(3):
         try:
@@ -81,14 +81,14 @@ def rag_answer(question: str) -> tuple[str, list[dict]]:
 
 
 # ══════════════════════════════════════════
-# 評価関数
+# Evaluation function
 # ══════════════════════════════════════════
 
 def eval_context_recall(retrieved_docs: list[dict], expected_docs: list[str]) -> float:
     """
-    Context Recall: 期待するドキュメントが検索結果に含まれているか
+    Context Recall: are the expected documents in the search results?
 
-    スコア = 期待するドキュメントのうち実際に取得できた割合
+    Score = share of the expected documents that were actually retrieved
     """
     retrieved_titles = [d["title"] for d in retrieved_docs]
     hit = sum(1 for expected in expected_docs if expected in retrieved_titles)
@@ -97,9 +97,9 @@ def eval_context_recall(retrieved_docs: list[dict], expected_docs: list[str]) ->
 
 def eval_answer_relevancy(answer: str, keywords: list[str]) -> float:
     """
-    Answer Relevancy: 回答に期待するキーワードが含まれているか
+    Answer Relevancy: does the answer contain the expected keywords?
 
-    スコア = 期待するキーワードのうち回答に含まれた割合
+    Score = share of the expected keywords that appear in the answer
     """
     hit = sum(1 for kw in keywords if kw.lower() in answer.lower())
     return hit / len(keywords) if keywords else 0.0
@@ -107,25 +107,25 @@ def eval_answer_relevancy(answer: str, keywords: list[str]) -> float:
 
 def eval_faithfulness(answer: str, retrieved_docs: list[dict]) -> float:
     """
-    Faithfulness: 回答が検索結果に基づいているか
-    LLMを使って採点する（LLM-as-a-Judge パターン）
+    Faithfulness: is the answer grounded in the search results?
+    Scored by an LLM (LLM-as-a-Judge pattern)
 
-    スコア = 0.0〜1.0（LLMが採点）
+    Score = 0.0–1.0 (scored by the LLM)
     """
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in retrieved_docs])
-    prompt = f"""以下のコンテキストと回答を評価してください。
+    prompt = f"""Evaluate the context and answer below.
 
-# コンテキスト（検索で取得したドキュメント）
+# Context (documents retrieved by the search)
 {context}
 
-# 回答
+# Answer
 {answer}
 
-評価基準:
-- 回答がコンテキストの内容に基づいているか
-- コンテキストにない情報を勝手に追加していないか（ハルシネーション）
+Evaluation criteria:
+- Is the answer based on the content of the context?
+- Does it add information that is not in the context (hallucination)?
 
-0.0〜1.0のスコアだけを返してください。説明不要。数値のみ。"""
+Return only a score from 0.0 to 1.0. No explanation. Number only."""
 
     for attempt in range(3):
         try:
@@ -139,30 +139,30 @@ def eval_faithfulness(answer: str, retrieved_docs: list[dict]) -> float:
             if ("503" in str(e) or "429" in str(e)) and attempt < 2:
                 time.sleep((attempt + 1) * 10)
             else:
-                return 0.5  # 評価失敗時はデフォルト値
+                return 0.5  # Default values when evaluation fails
 
 
 def run_eval():
-    """全評価データセットに対してRAGを評価する"""
+    """Evaluate RAG against the whole evaluation dataset"""
     results = []
 
-    print("RAG評価を開始します...")
+    print("Starting RAG evaluation...")
     print("=" * 60)
 
     for item in EVAL_DATASET:
         print(f"\n[{item['id']}] {item['question']}")
 
-        # RAGで回答を生成
+        # Generate the answer with RAG
         answer, retrieved_docs = rag_answer(item["question"])
-        time.sleep(2)  # レート制限対策
+        time.sleep(2)  # Rate-limit workaround
 
-        # 各指標を評価
+        # Evaluate each metric
         context_recall   = eval_context_recall(retrieved_docs, item["expected_docs"])
         answer_relevancy = eval_answer_relevancy(answer, item["expected_answer_keywords"])
         faithfulness     = eval_faithfulness(answer, retrieved_docs)
         time.sleep(2)
 
-        # 総合スコア（3指標の平均）
+        # Overall score (average of the 3 metrics)
         overall = (context_recall + answer_relevancy + faithfulness) / 3
 
         result = {
@@ -187,7 +187,7 @@ if __name__ == "__main__":
     results = run_eval()
 
     print("\n" + "=" * 60)
-    print("評価結果サマリー")
+    print("Evaluation summary")
     print("=" * 60)
 
     avg_recall    = sum(r["context_recall"]   for r in results) / len(results)

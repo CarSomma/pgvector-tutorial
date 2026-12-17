@@ -8,16 +8,16 @@ import os
 
 load_dotenv()
 
-# ── FastMCPサーバーの初期化 ──────────────────────────────────
-# Tool Useでは client = genai.Client(...) だったが
-# MCPでは mcp = FastMCP(...) がサーバーの起点になる
+# ── Initialize the FastMCP server ────────────────────────────
+# With Tool Use it was client = genai.Client(...), but
+# In MCP, mcp = FastMCP(...) is the server's entry point
 mcp = FastMCP(
-    name="pgvector-search",          # サーバーの名前（Claude Desktopに表示される）
-    instructions="pgvectorを使ったドキュメント検索サーバーです。"
-                 "機械学習・Python・クラウドに関するドキュメントを検索できます。"
+    name="pgvector-search",          # Server name (shown in Claude Desktop)
+    instructions="A document search server using pgvector."
+                 " It can search documents about machine learning, Python and the cloud."
 )
 
-# ── DB・Geminiの初期化 ────────────────────────────────────────
+# ── Initialize DB and Gemini ──────────────────────────────────
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 conn = psycopg2.connect(
@@ -31,7 +31,7 @@ cur = conn.cursor()
 
 
 def get_embedding(text: str) -> list[float]:
-    """テキストをEmbeddingベクトルに変換する"""
+    """Convert text into an embedding vector"""
     result = gemini_client.models.embed_content(
         model="gemini-embedding-001",
         contents=text,
@@ -44,23 +44,23 @@ def get_embedding(text: str) -> list[float]:
 
 
 # ══════════════════════════════════════════
-# Tool定義（@mcp.toolデコレーターで登録）
-# Tool Useでは types.FunctionDeclaration(...) を手書きしていたが
-# MCPでは @mcp.tool デコレーターと型ヒントだけで自動生成される
+# Tool definitions (registered with the @mcp.tool decorator)
+# With Tool Use we wrote types.FunctionDeclaration(...) by hand, but
+# In MCP this is generated automatically from just the @mcp.tool decorator and type hints
 # ══════════════════════════════════════════
 
 @mcp.tool
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
     """
-    全カテゴリのドキュメントからクエリに関連するものを検索する。
-    カテゴリが不明な場合やカテゴリをまたぐ質問に使う。
+    Search documents in all categories for those relevant to the query.
+    Use when the category is unknown or the question spans categories.
 
     Args:
-        query: 検索クエリ
-        top_k: 取得するドキュメント数（デフォルト: 3）
+        query: search query
+        top_k: number of documents to retrieve (default: 3)
 
     Returns:
-        タイトル・本文・カテゴリ・類似度スコアのリスト
+        List of title, content, category and similarity score
     """
     query_embedding = get_embedding(query)
 
@@ -87,16 +87,16 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
 @mcp.tool
 def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
     """
-    特定カテゴリのドキュメントだけを検索する。
-    ML・Python・Cloudなど明確にカテゴリが指定された質問に使う。
+    Search documents in a specific category only.
+    Use for questions that clearly name a category such as ML, Python or Cloud.
 
     Args:
-        query: 検索クエリ
-        category: カテゴリ名（ML / Python / Cloud）
-        top_k: 取得するドキュメント数（デフォルト: 3）
+        query: search query
+        category: category name (ML / Python / Cloud)
+        top_k: number of documents to retrieve (default: 3)
 
     Returns:
-        タイトル・本文・カテゴリ・類似度スコアのリスト
+        List of title, content, category and similarity score
     """
     query_embedding = get_embedding(query)
 
@@ -124,11 +124,11 @@ def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
 @mcp.tool
 def list_categories() -> list[dict]:
     """
-    DBに存在するカテゴリとドキュメント数の一覧を返す。
-    どんなカテゴリがあるか確認したいときに使う。
+    Return the list of categories in the DB and their document counts.
+    Use when you want to check which categories exist.
 
     Returns:
-        カテゴリ名とドキュメント数のリスト
+        List of category names and document counts
     """
     cur.execute("""
         SELECT category, COUNT(*) as count
@@ -141,14 +141,14 @@ def list_categories() -> list[dict]:
 
 
 # ══════════════════════════════════════════
-# Resource定義（@mcp.resourceデコレーターで登録）
-# Resourceはツールではなく「LLMが読めるデータ」
-# ドキュメントの一覧など静的な情報をResourceとして公開する
+# Resource definitions (registered with the @mcp.resource decorator)
+# A Resource is not a tool but "data the LLM can read"
+# Expose static information such as the document list as a Resource
 # ══════════════════════════════════════════
 
 @mcp.resource("db://categories")
 def get_categories_resource() -> str:
-    """DBのカテゴリ一覧をResource（読み取り専用データ）として公開する"""
+    """Expose the DB's category list as a Resource (read-only data)"""
     cur.execute("""
         SELECT category, COUNT(*) as count
         FROM documents
@@ -156,31 +156,31 @@ def get_categories_resource() -> str:
         ORDER BY count DESC;
     """)
     rows = cur.fetchall()
-    lines = [f"- {r[0]}: {r[1]}件" for r in rows]
-    return "利用可能なカテゴリ:\n" + "\n".join(lines)
+    lines = [f"- {r[0]}: {r[1]} documents" for r in rows]
+    return "Available categories:\n" + "\n".join(lines)
 
 
 # ══════════════════════════════════════════
-# Prompt定義（@mcp.promptデコレーターで登録）
-# 再利用可能なプロンプトテンプレートを定義する
-# ユーザーが毎回書かなくていい定型プロンプトを登録しておく
+# Prompt definitions (registered with the @mcp.prompt decorator)
+# Define reusable prompt templates
+# Register boilerplate prompts so users don't have to write them every time
 # ══════════════════════════════════════════
 
 @mcp.prompt
 def search_prompt(topic: str) -> str:
-    """指定したトピックの検索プロンプトを生成する"""
-    return f"""以下のトピックについてドキュメントを検索し、わかりやすくまとめてください。
+    """Generate a search prompt for the given topic"""
+    return f"""Search the documents on the topic below and summarize them clearly.
 
-トピック: {topic}
+Topic: {topic}
 
-手順:
-1. まず list_categories でカテゴリを確認する
-2. 関連するカテゴリがあれば search_by_category で絞り込み検索
-3. なければ search_documents で全体検索
-4. 検索結果をもとに回答を生成する"""
+Steps:
+1. First check the categories with list_categories
+2. If there is a relevant category, narrow the search with search_by_category
+3. Otherwise run a full search with search_documents
+4. Generate the answer from the search results"""
 
 
-# ── サーバーの起動 ────────────────────────────────────────────
+# ── Start the server ──────────────────────────────────────────
 if __name__ == "__main__":
-    # stdio モード: Claude DesktopやMCPクライアントから起動される標準的な方法
+    # stdio mode: the standard way, launched by Claude Desktop or an MCP client
     mcp.run()

@@ -14,7 +14,7 @@ import time
 
 load_dotenv()
 
-# ── Langfuseクライアントの初期化 ──────────────────────────────
+# ── Initialize the Langfuse client ────────────────────────────
 langfuse = Langfuse()
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -29,12 +29,12 @@ conn = psycopg2.connect(
 cur = conn.cursor()
 
 
-# ── @observe() デコレーターでトレースを記録 ───────────────────
-# 関数の実行時間・入出力が自動的にLangfuseに送られる
+# ── Record traces with the @observe() decorator ───────────────
+# Function runtime and inputs/outputs are sent to Langfuse automatically
 
-@observe()  # ← これだけでトレースされる
+@observe()  # ← this alone is enough to trace it
 def get_embedding(text: str) -> list[float]:
-    """Embeddingの生成をトレース"""
+    """Trace embedding generation"""
     result = client.models.embed_content(
         model="gemini-embedding-001",
         contents=text,
@@ -46,9 +46,9 @@ def get_embedding(text: str) -> list[float]:
     return result.embeddings[0].values
 
 
-@observe()  # ← Vector DB検索もトレース
+@observe()  # ← trace the vector DB search too
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
-    """Vector DB検索をトレース"""
+    """Trace the vector DB search"""
     query_embedding = get_embedding(query)
     cur.execute("""
         SELECT title, body,
@@ -63,25 +63,25 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
         for r in rows
     ]
 
-    # トレースにメタデータを追加
+    # Add metadata to the trace
     langfuse.update_current_observation(
         metadata={"retrieved_count": len(results), "top_similarity": results[0]["similarity"] if results else 0}
     )
     return results
 
 
-@observe(name="llm_generate")  # ← 名前を指定してトレース
+@observe(name="llm_generate")  # ← trace with an explicit name
 def generate_answer(question: str, context: str) -> str:
-    """LLM回答生成をトレース"""
-    prompt = f"""以下のドキュメントを参考に、質問に答えてください。
+    """Trace LLM answer generation"""
+    prompt = f"""Answer the question using the documents below.
 
-# 参考ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答（参考ドキュメントに基づいて簡潔に）"""
+# Answer (concise, based on the reference documents)"""
 
     response = client.models.generate_content(
         model="gemini-2.5-flash",
@@ -90,52 +90,52 @@ def generate_answer(question: str, context: str) -> str:
     return response.text
 
 
-@observe(name="rag_pipeline")  # ← RAG全体をトレース
+@observe(name="rag_pipeline")  # ← trace the whole RAG pipeline
 def rag_answer(question: str) -> str:
     """
-    RAGパイプライン全体をトレース
-    Langfuseのダッシュボードで以下が確認できる:
-    - rag_pipeline（全体）
-      ├── search_documents（Vector DB検索）
-      │   └── get_embedding（Embedding生成）
-      └── llm_generate（LLM回答生成）
+    Trace the whole RAG pipeline
+    The Langfuse dashboard shows:
+    - rag_pipeline (overall)
+      ├── search_documents (vector DB search)
+      │   └── get_embedding (embedding generation)
+      └── llm_generate (LLM answer generation)
     """
-    # トレースにユーザーの質問を記録
+    # Record the user's question in the trace
     langfuse.update_current_trace(
         name="rag_pipeline",
         input=question,
         tags=["rag", "production"],
     )
 
-    # Step 1: ドキュメント検索
+    # Step 1: document search
     docs = search_documents(question, top_k=3)
 
-    # Step 2: コンテキスト整形
+    # Step 2: format the context
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in docs])
 
-    # Step 3: LLM回答生成
+    # Step 3: generate the LLM answer
     answer = generate_answer(question, context)
 
-    # トレースに最終回答を記録
+    # Record the final answer in the trace
     langfuse.update_current_trace(output=answer)
     return answer
 
 
-# ── 実行 ────────────────────────────────────────────────────────
+# ── Run ─────────────────────────────────────────────────────────
 if __name__ == "__main__":
     questions = [
-        "F1スコアはどう計算しますか？",
-        "AWSのコストを最適化する方法は？",
-        "Pandasで欠損値を処理するには？",
+        "How is the F1 score calculated?",
+        "How can I optimize AWS costs?",
+        "How do I handle missing values in Pandas?",
     ]
 
     for question in questions:
-        print(f"\n質問: {question}")
+        print(f"\nQuestion: {question}")
         answer = rag_answer(question)
-        print(f"回答: {answer[:100]}...")
-        time.sleep(3)  # レート制限対策
+        print(f"Answer: {answer[:100]}...")
+        time.sleep(3)  # Rate-limit workaround
 
-    # Langfuseにトレースを送信（非同期バッファをフラッシュ）
+    # Send traces to Langfuse (flush the async buffer)
     langfuse.flush()
-    print("\nLangfuseにトレースを送信しました")
-    print("https://cloud.langfuse.com でダッシュボードを確認してください")
+    print("\nSent traces to Langfuse")
+    print("Check the dashboard at https://cloud.langfuse.com")

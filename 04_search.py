@@ -31,13 +31,13 @@ def get_query_embedding(text: str) -> list[float]:
     return result.embeddings[0].values
 
 def search(query: str, top_k: int = 3) -> list[dict]:
-    """クエリに意味的に近いドキュメントを返す"""
+    """Return the documents semantically closest to the query"""
 
-    # クエリをベクトル化
+    # Embed the query
     query_embedding = get_query_embedding(query)
 
-    # <=> 演算子 = コサイン距離（0に近いほど類似）
-    # 1 - コサイン距離 = コサイン類似度（1に近いほど類似）
+    # <=> operator = cosine distance (closer to 0 = more similar)
+    # 1 - cosine distance = cosine similarity (closer to 1 = more similar)
     cur.execute("""
         SELECT
             id,
@@ -56,8 +56,8 @@ def search(query: str, top_k: int = 3) -> list[dict]:
     ]
 
 
-# 検索を実行（基本）
-results = search("機械学習のモデル精度を測る方法", top_k=3)
+# Run a search (basic)
+results = search("How to measure the accuracy of a machine learning model", top_k=3)
 for r in results:
     print(f"[{r['similarity']:.4f}] {r['title']} ({r['category']})")
 
@@ -65,10 +65,10 @@ for r in results:
 def search_with_filter(query: str, category: str = None, top_k: int = 3) -> list[dict]:
     query_embedding = get_query_embedding(query)
     where_clause = "WHERE 1=1"
-    params = [query_embedding, query_embedding]  # ← まずembeddingを2つ
+    params = [query_embedding, query_embedding]  # ← two embeddings first
     if category:
         where_clause += " AND category = %s"
-        params = [query_embedding, category, query_embedding]  # ← categoryをembeddingの間に挟む
+        params = [query_embedding, category, query_embedding]  # ← category goes between the embeddings
     params.append(top_k)
     cur.execute(f"""
         SELECT
@@ -88,7 +88,7 @@ def search_with_filter(query: str, category: str = None, top_k: int = 3) -> list
     ]
 
 
-# MLカテゴリのみで検索（フィルタ付き）
-results = search_with_filter("Pythonでモデルを評価したい", category="ML", top_k=3)
+# Search only the ML category (with filter)
+results = search_with_filter("I want to evaluate a model in Python", category="ML", top_k=3)
 for r in results:
     print(f"[{r['similarity']:.4f}] {r['title']} ({r['category']})")

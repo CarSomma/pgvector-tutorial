@@ -1,9 +1,9 @@
 # multiagent/quality_worker.py
 """
-品質チェック専門ワーカー
+Quality-check worker
 
-役割: 生成された回答の品質を評価する
-責任: 品質評価のみ（検索・回答生成はしない）
+Role: evaluates the quality of generated answers
+Responsibilities: quality evaluation only (no search or answer generation)
 """
 import sys
 import os
@@ -18,34 +18,34 @@ load_dotenv()
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# 品質チェックワーカーのシステムプロンプト
-QUALITY_WORKER_SYSTEM = """あなたは回答品質の評価専門家です。
-与えられた「質問・参照ドキュメント・回答」のセットを評価してください。
+# Quality-check worker system prompt
+QUALITY_WORKER_SYSTEM = """You are an expert in evaluating answer quality.
+Evaluate the given set of "question, reference documents, answer".
 
-評価基準:
-1. Faithfulness（忠実性）: 回答がドキュメントに基づいているか（0.0〜1.0）
-2. Relevancy（関連性）: 質問に正しく答えているか（0.0〜1.0）
-3. Completeness（完全性）: 必要な情報が含まれているか（0.0〜1.0）
+Evaluation criteria:
+1. Faithfulness: is the answer based on the documents? (0.0–1.0)
+2. Relevancy: does it answer the question correctly? (0.0–1.0)
+3. Completeness: does it include the necessary information? (0.0–1.0)
 
-必ず以下のJSON形式で返してください:
+Always return the following JSON format:
 {
-  "faithfulness": 0.0〜1.0,
-  "relevancy": 0.0〜1.0,
-  "completeness": 0.0〜1.0,
-  "overall": 0.0〜1.0,
-  "feedback": "改善点があれば記述"
+  "faithfulness": 0.0–1.0,
+  "relevancy": 0.0–1.0,
+  "completeness": 0.0–1.0,
+  "overall": 0.0–1.0,
+  "feedback": "describe any improvements"
 }
 """
 
 
 def run_quality_worker(question: str, docs: list[dict], answer: str) -> dict:
     """
-    品質チェックワーカーのメイン関数
+    Main function of the quality-check worker
 
     Args:
-        question: 元の質問
-        docs: 検索されたドキュメント
-        answer: 評価する回答
+        question: the original question
+        docs: the retrieved documents
+        answer: the answer to evaluate
 
     Returns:
         {
@@ -57,22 +57,22 @@ def run_quality_worker(question: str, docs: list[dict], answer: str) -> dict:
             "worker": "quality"
         }
     """
-    print(f"  [品質ワーカー] 回答品質を評価中...")
+    print(f"  [Quality worker] Evaluating answer quality...")
 
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in docs])
 
-    prompt = f"""以下を評価してください。
+    prompt = f"""Evaluate the following.
 
-# 質問
+# Question
 {question}
 
-# 参照ドキュメント
+# Reference documents
 {context}
 
-# 評価する回答
+# Answer to evaluate
 {answer}
 
-JSON形式で評価結果を返してください。"""
+Return the evaluation result in JSON format."""
 
     for attempt in range(3):
         try:
@@ -93,24 +93,24 @@ JSON形式で評価結果を返してください。"""
     import json
     import re
     raw = response.text.strip()
-    # JSONブロックを抽出
+    # Extract the JSON block
     match = re.search(r'\{.*\}', raw, re.DOTALL)
     if match:
         try:
             result = json.loads(match.group())
             result["worker"] = "quality"
-            print(f"  [品質ワーカー] Overall: {result.get('overall', 'N/A')}")
+            print(f"  [Quality worker] Overall: {result.get('overall', 'N/A')}")
             return result
         except json.JSONDecodeError:
             pass
 
-    # パース失敗時のデフォルト
-    print(f"  [品質ワーカー] 評価パース失敗、デフォルト値を使用")
+    # Default when parsing fails
+    print(f"  [Quality worker] Failed to parse the evaluation, using default values")
     return {
         "faithfulness": 0.5,
         "relevancy": 0.5,
         "completeness": 0.5,
         "overall": 0.5,
-        "feedback": "評価を取得できませんでした",
+        "feedback": "Could not get an evaluation",
         "worker": "quality",
     }

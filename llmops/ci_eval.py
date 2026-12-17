@@ -1,9 +1,9 @@
 # llmops/ci_eval.py
 """
-CI/CD用の評価スクリプト
+Evaluation script for CI/CD
 
-GitHubにpushするたびに実行され、
-品質基準を下回った場合はexit code 1を返してCIを失敗させます。
+Runs on every push to GitHub and, if quality falls below the thresholds,
+returns exit code 1 to fail the CI.
 """
 import sys
 import os
@@ -31,14 +31,14 @@ conn = psycopg2.connect(
 )
 cur = conn.cursor()
 
-# ── 品質基準（これを下回ったらCIが失敗する） ─────────────────
+# ── Quality thresholds (CI fails below these) ────────────────
 QUALITY_THRESHOLDS = {
-    "context_recall": 0.80,    # 検索精度80%以上
-    "answer_relevancy": 0.70,  # 回答関連性70%以上
-    "overall": 0.75,           # 総合スコア75%以上
+    "context_recall": 0.80,    # Retrieval accuracy 80% or higher
+    "answer_relevancy": 0.70,  # Answer relevance 70% or higher
+    "overall": 0.75,           # Overall score 75% or higher
 }
 
-# 評価するプロンプトのバージョン
+# Version of the prompt to evaluate
 PROMPT_VERSION = os.getenv("PROMPT_VERSION", "latest")
 
 
@@ -71,11 +71,11 @@ def search(query: str, top_k: int = 3) -> list[dict]:
 
 
 def rag_answer_with_prompt(question: str, prompt_version: str) -> tuple[str, list[dict]]:
-    """指定バージョンのプロンプトでRAGを実行"""
+    """Run RAG with the given prompt version"""
     docs = search(question, top_k=3)
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in docs])
 
-    # プロンプトレジストリからテンプレートを取得
+    # Fetch the template from the prompt registry
     prompt_template = get_prompt("rag_answer", prompt_version)
     prompt = prompt_template.format(context=context, question=question)
 
@@ -105,8 +105,8 @@ def eval_answer_relevancy(answer: str, keywords: list[str]) -> float:
 
 
 def run_ci_eval(prompt_version: str = "latest") -> dict:
-    """CI用の評価を実行してレポートを返す"""
-    print(f"CI評価開始: プロンプトバージョン={prompt_version}")
+    """Run the CI evaluation and return a report"""
+    print(f"Starting CI evaluation: prompt version={prompt_version}")
     print("=" * 60)
 
     results = []
@@ -142,7 +142,7 @@ def run_ci_eval(prompt_version: str = "latest") -> dict:
                 "error": str(e),
             })
 
-    # 集計
+    # Aggregate
     avg_recall = sum(r["context_recall"] for r in results) / len(results)
     avg_relevancy = sum(r["answer_relevancy"] for r in results) / len(results)
     avg_overall = sum(r["overall"] for r in results) / len(results)
@@ -171,21 +171,21 @@ if __name__ == "__main__":
     report = run_ci_eval(PROMPT_VERSION)
 
     print("\n" + "=" * 60)
-    print("CI評価レポート")
+    print("CI evaluation report")
     print("=" * 60)
-    print(f"プロンプトバージョン: {report['prompt_version']}")
-    print(f"Context Recall:   {report['metrics']['context_recall']:.3f} (基準: {QUALITY_THRESHOLDS['context_recall']})")
-    print(f"Answer Relevancy: {report['metrics']['answer_relevancy']:.3f} (基準: {QUALITY_THRESHOLDS['answer_relevancy']})")
-    print(f"Overall:          {report['metrics']['overall']:.3f} (基準: {QUALITY_THRESHOLDS['overall']})")
+    print(f"Prompt version: {report['prompt_version']}")
+    print(f"Context Recall:   {report['metrics']['context_recall']:.3f} (threshold: {QUALITY_THRESHOLDS['context_recall']})")
+    print(f"Answer Relevancy: {report['metrics']['answer_relevancy']:.3f} (threshold: {QUALITY_THRESHOLDS['answer_relevancy']})")
+    print(f"Overall:          {report['metrics']['overall']:.3f} (threshold: {QUALITY_THRESHOLDS['overall']})")
 
-    # レポートをJSONで保存（GitHub Actionsのアーティファクトとして保存可能）
+    # Save the report as JSON (can be stored as a GitHub Actions artifact)
     with open("llmops/eval_report.json", "w") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
-    print("\nレポートを llmops/eval_report.json に保存しました")
+    print("\nReport saved to llmops/eval_report.json")
 
     if report["passed"]:
-        print("\n✅ CI評価: PASSED — デプロイ可能")
+        print("\n✅ CI evaluation: PASSED — ready to deploy")
         sys.exit(0)
     else:
-        print("\n❌ CI評価: FAILED — 品質基準を満たしていません")
-        sys.exit(1)  # CIを失敗させる
+        print("\n❌ CI evaluation: FAILED — quality thresholds not met")
+        sys.exit(1)  # Fail the CI

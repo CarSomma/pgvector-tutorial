@@ -11,16 +11,16 @@ load_dotenv()
 
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# HTTPサーバーのURL（server_http.py が起動済みであること）
+# HTTP server URL (server_http.py must already be running)
 MCP_SERVER_URL = "https://pgvector-tutorial.onrender.com/mcp"
 
 
 async def run_agent(task: str):
-    print(f"\nタスク: {task}")
+    print(f"\nTask: {task}")
     print("=" * 60)
 
-    # stdioモード: async with Client("mcp_server/server.py") as mcp_client:
-    # HTTPモード:  URLを渡すだけ
+    # stdio mode: async with Client("mcp_server/server.py") as mcp_client:
+    # HTTP mode:  just pass a URL
     async with Client(MCP_SERVER_URL) as mcp_client:
 
         mcp_tools = await mcp_client.list_tools()
@@ -51,7 +51,7 @@ async def run_agent(task: str):
             ]
         )
 
-        print(f"MCPサーバーから{len(mcp_tools)}個のツールを取得しました（HTTP経由）")
+        print(f"Fetched {len(mcp_tools)} tools from the MCP server (via HTTP)")
 
         contents = [types.Content(role="user", parts=[types.Part(text=task)])]
 
@@ -70,14 +70,14 @@ async def run_agent(task: str):
                 except Exception as e:
                     if ("503" in str(e) or "429" in str(e)) and attempt < 4:
                         wait = (attempt + 1) * 10
-                        print(f"  サーバー混雑、{wait}秒待ってリトライ...")
+                        print(f"  Server busy, retrying in {wait}s...")
                         time.sleep(wait)
                     else:
                         raise
 
             candidates = response.candidates
             if not candidates or not candidates[0].content or not candidates[0].content.parts:
-                return "（回答を取得できませんでした）"
+                return "(Could not get an answer)"
 
             part = candidates[0].content.parts[0]
 
@@ -108,17 +108,17 @@ async def run_agent(task: str):
                     p.text for p in candidates[0].content.parts
                     if hasattr(p, 'text') and p.text
                 ]
-                print(f"\n[完了] {step + 1}ステップで達成")
+                print(f"\n[Done] Completed in {step + 1} steps")
                 return "\n".join(text_parts)
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
 async def main():
     result = await run_agent(
-        "まずカテゴリを確認して、MLカテゴリの評価指標について詳しく教えてください。"
+        "First check the categories, then explain the evaluation metrics in the ML category in detail."
     )
-    print(f"\n最終回答:\n{result}")
+    print(f"\nFinal answer:\n{result}")
 
 
 if __name__ == "__main__":

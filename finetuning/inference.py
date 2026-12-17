@@ -1,8 +1,8 @@
 # finetuning/inference.py
 """
-Fine-tuningしたモデルで推論する
+Inference with the fine-tuned model
 
-ベースモデルとFine-tuningモデルの回答を比較します。
+Compares the answers of the base model and the fine-tuned model.
 """
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
@@ -13,7 +13,7 @@ LORA_DIR = "finetuning/lora_output"
 
 
 def load_base_model():
-    """ベースモデルを読み込む"""
+    """Load the base model"""
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, trust_remote_code=True)
     tokenizer.pad_token = tokenizer.eos_token
     model = AutoModelForCausalLM.from_pretrained(
@@ -25,7 +25,7 @@ def load_base_model():
 
 
 def load_finetuned_model():
-    """Fine-tuningしたモデルを読み込む"""
+    """Load the fine-tuned model"""
     tokenizer = AutoTokenizer.from_pretrained(LORA_DIR, trust_remote_code=True)
     tokenizer.pad_token = tokenizer.eos_token
 
@@ -34,13 +34,13 @@ def load_finetuned_model():
         torch_dtype=torch.float32,
         trust_remote_code=True,
     )
-    # LoRAの重みを読み込む
+    # Load the LoRA weights
     model = PeftModel.from_pretrained(base_model, LORA_DIR)
     return tokenizer, model
 
 
 def generate(tokenizer, model, instruction: str, max_new_tokens: int = 200) -> str:
-    """テキストを生成する"""
+    """Generate text"""
     prompt = f"### Instruction:\n{instruction}\n\n### Response:\n"
     inputs = tokenizer(prompt, return_tensors="pt")
 
@@ -53,32 +53,32 @@ def generate(tokenizer, model, instruction: str, max_new_tokens: int = 200) -> s
             pad_token_id=tokenizer.eos_token_id,
         )
 
-    # 入力部分を除いた生成テキストだけを返す
+    # Return only the generated text, without the input
     generated = outputs[0][inputs["input_ids"].shape[1]:]
     return tokenizer.decode(generated, skip_special_tokens=True)
 
 
 if __name__ == "__main__":
     test_questions = [
-        "F1スコアとは何ですか？",
-        "Pandasで欠損値を処理する方法は？",
+        "What is the F1 score?",
+        "How do I handle missing values in Pandas?",
     ]
 
-    print("=== ベースモデル vs Fine-tuningモデル 比較 ===\n")
+    print("=== Base model vs fine-tuned model ===\n")
 
-    print("ベースモデルを読み込み中...")
+    print("Loading the base model...")
     base_tokenizer, base_model = load_base_model()
 
-    print("Fine-tuningモデルを読み込み中...")
+    print("Loading the fine-tuned model...")
     ft_tokenizer, ft_model = load_finetuned_model()
 
     for question in test_questions:
-        print(f"\n質問: {question}")
+        print(f"\nQuestion: {question}")
         print("-" * 50)
 
         base_answer = generate(base_tokenizer, base_model, question)
-        print(f"【ベースモデル】\n{base_answer}")
+        print(f"[Base model]\n{base_answer}")
 
         ft_answer = generate(ft_tokenizer, ft_model, question)
-        print(f"\n【Fine-tuningモデル】\n{ft_answer}")
+        print(f"\n[Fine-tuned model]\n{ft_answer}")
         print()

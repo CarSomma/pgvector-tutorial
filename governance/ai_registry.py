@@ -1,9 +1,9 @@
 # governance/ai_registry.py
 """
-AIシステム台帳
+AI system registry
 
-組織内で使用しているAIシステムを一元管理します。
-EU AI ActのAnnex IVが求める技術文書の基盤になります。
+Central register of the AI systems used in the organization.
+Serves as the basis for the technical documentation required by EU AI Act Annex IV.
 """
 import json
 from datetime import datetime
@@ -13,10 +13,10 @@ from enum import Enum
 
 
 class RiskLevel(Enum):
-    UNACCEPTABLE = "prohibited"    # 禁止
-    HIGH = "high_risk"             # 高リスク
-    LIMITED = "limited_risk"       # 限定リスク
-    MINIMAL = "minimal_risk"       # 最小リスク
+    UNACCEPTABLE = "prohibited"    # Forbidden
+    HIGH = "high_risk"             # High risk
+    LIMITED = "limited_risk"       # Limited risk
+    MINIMAL = "minimal_risk"       # Minimal risk
 
 
 class SystemStatus(Enum):
@@ -27,51 +27,51 @@ class SystemStatus(Enum):
 
 @dataclass
 class AISystem:
-    """AIシステムの台帳エントリ"""
+    """Registry entry for an AI system"""
     system_id: str
     name: str
     description: str
-    purpose: str                   # 用途（誰のために・何のために）
-    risk_level: str                # RiskLevel の値
-    status: str                    # SystemStatus の値
-    model: str                     # 使用するAIモデル
-    data_sources: list[str]        # 使用するデータソース
-    owner: str                     # 担当者
-    human_oversight: bool          # 人間の監視があるか
-    eu_ai_act_category: str        # EU AI Actの分類
+    purpose: str                   # Purpose (for whom and for what)
+    risk_level: str                # RiskLevel values
+    status: str                    # SystemStatus values
+    model: str                     # AI model used
+    data_sources: list[str]        # Data sources used
+    owner: str                     # Owner
+    human_oversight: bool          # Whether there is human oversight
+    eu_ai_act_category: str        # EU AI Act classification
     registered_at: str
     last_reviewed: str
 
 
-# ── 台帳定義 ─────────────────────────────────────────────────
+# ── Registry definition ──────────────────────────────────────
 REGISTRY = {
     "rag-search-001": AISystem(
         system_id="rag-search-001",
-        name="pgvector RAG検索システム",
-        description="pgvectorとGemini Embeddingを使ったドキュメント検索・回答生成システム",
-        purpose="エンジニア向け技術ドキュメントの検索・質問応答。社内利用のみ。",
+        name="pgvector RAG search system",
+        description="Document search and answer generation system using pgvector and Gemini Embedding",
+        purpose="Search and Q&A over technical documentation for engineers. Internal use only.",
         risk_level=RiskLevel.LIMITED.value,
         status=SystemStatus.ACTIVE.value,
         model="gemini-2.5-flash + gemini-embedding-001",
-        data_sources=["pgvector（社内ドキュメントDB）"],
+        data_sources=["pgvector (internal document DB)"],
         owner="Hiroki Kameyama",
         human_oversight=True,
-        eu_ai_act_category="Limited Risk - Chatbot（Article 50 透明性義務あり）",
+        eu_ai_act_category="Limited Risk - Chatbot (Article 50 transparency obligations apply)",
         registered_at="2026-06-01",
         last_reviewed=datetime.now().strftime("%Y-%m-%d"),
     ),
     "multiagent-001": AISystem(
         system_id="multiagent-001",
-        name="マルチエージェント検索システム",
-        description="オーケストレーター + 検索ワーカー + 品質チェックワーカーの協調システム",
-        purpose="複雑な技術質問に対する高品質回答の生成。社内利用のみ。",
+        name="Multi-agent search system",
+        description="Cooperating system of orchestrator + search worker + quality-check worker",
+        purpose="Generating high-quality answers to complex technical questions. Internal use only.",
         risk_level=RiskLevel.LIMITED.value,
         status=SystemStatus.TESTING.value,
-        model="gemini-2.5-flash（複数Agent）",
-        data_sources=["pgvector（社内ドキュメントDB）"],
+        model="gemini-2.5-flash (multiple agents)",
+        data_sources=["pgvector (internal document DB)"],
         owner="Hiroki Kameyama",
         human_oversight=True,
-        eu_ai_act_category="Limited Risk - Chatbot（Article 50 透明性義務あり）",
+        eu_ai_act_category="Limited Risk - Chatbot (Article 50 transparency obligations apply)",
         registered_at="2026-06-25",
         last_reviewed=datetime.now().strftime("%Y-%m-%d"),
     ),
@@ -92,7 +92,7 @@ def list_systems(risk_level: str = None, status: str = None) -> list[AISystem]:
 
 
 def generate_inventory_report() -> dict:
-    """台帳レポートを生成する（EU AI Act対応）"""
+    """Generate the registry report (EU AI Act compliant)"""
     systems = list(REGISTRY.values())
     return {
         "generated_at": datetime.now().isoformat(),
@@ -110,16 +110,16 @@ def generate_inventory_report() -> dict:
 
 
 if __name__ == "__main__":
-    print("=== AIシステム台帳 ===\n")
+    print("=== AI system registry ===\n")
     for system in list_systems():
         print(f"[{system.system_id}] {system.name}")
-        print(f"  用途: {system.purpose}")
-        print(f"  リスク: {system.risk_level}")
-        print(f"  状態: {system.status}")
+        print(f"  Purpose: {system.purpose}")
+        print(f"  Risk: {system.risk_level}")
+        print(f"  Status: {system.status}")
         print(f"  EU AI Act: {system.eu_ai_act_category}")
-        print(f"  人間監視: {'あり' if system.human_oversight else 'なし'}")
+        print(f"  Human oversight: {'yes' if system.human_oversight else 'no'}")
         print()
 
     report = generate_inventory_report()
-    print(f"合計システム数: {report['total_systems']}")
-    print(f"リスクレベル別: {report['by_risk_level']}")
+    print(f"Total systems: {report['total_systems']}")
+    print(f"By risk level: {report['by_risk_level']}")

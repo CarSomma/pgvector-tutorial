@@ -8,24 +8,24 @@ from multiagent.orchestrator import run_orchestrator
 
 def main():
     questions = [
-        "MLカテゴリの評価指標について詳しく教えてください",
-        "AWSのコスト削減方法は？",
+        "Explain the evaluation metrics in the ML category in detail",
+        "How can I reduce AWS costs?",
     ]
 
     for question in questions:
         result = run_orchestrator(question)
 
-        time.sleep(30)  # ← 質問間に30秒待機
-        print(f"\n最終回答:")
+        time.sleep(30)  # ← wait 30s between questions
+        print(f"\nFinal answer:")
         print(result["answer"])
-        print(f"\n品質スコア:")
+        print(f"\nQuality scores:")
         q = result["quality"]
         print(f"  Faithfulness:  {q.get('faithfulness', 'N/A')}")
         print(f"  Relevancy:     {q.get('relevancy', 'N/A')}")
         print(f"  Completeness:  {q.get('completeness', 'N/A')}")
         print(f"  Overall:       {q.get('overall', 'N/A')}")
-        print(f"  改善済み:      {'Yes' if result['improved'] else 'No'}")
-        print(f"  使用ドキュメント: {result['docs_count']}件")
+        print(f"  Improved:       {'Yes' if result['improved'] else 'No'}")
+        print(f"  Documents used: {result['docs_count']}")
         print("\n" + "="*60)
 
 

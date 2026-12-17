@@ -1,9 +1,9 @@
 # multiagent/search_worker.py
 """
-検索専門ワーカー
+Search worker
 
-役割: pgvectorからドキュメントを検索して返す
-責任: 検索のみ（回答生成はしない）
+Role: searches pgvector for documents and returns them
+Responsibilities: search only (no answer generation)
 """
 import sys
 import os
@@ -28,16 +28,16 @@ conn = psycopg2.connect(
 )
 cur = conn.cursor()
 
-# 検索ワーカーのシステムプロンプト
-# 単一の責任に集中したシンプルなプロンプト
-SEARCH_WORKER_SYSTEM = """あなたはドキュメント検索の専門家です。
-与えられた質問に関連するドキュメントをpgvectorから検索し、
-検索結果をそのまま返してください。
+# Search worker system prompt
+# Simple prompt focused on a single responsibility
+SEARCH_WORKER_SYSTEM = """You are an expert in document search.
+Search pgvector for documents related to the given question
+and return the search results as they are.
 
-制約:
-- 回答を生成しない（検索結果を返すだけ）
-- 検索結果がない場合は「関連ドキュメントが見つかりませんでした」と返す
-- カテゴリが明確な場合はカテゴリ絞り込みを使う
+Constraints:
+- Do not generate an answer (only return the search results)
+- If there are no results, return "No relevant documents were found"
+- Use the category filter when the category is clear
 """
 
 
@@ -54,7 +54,7 @@ def get_embedding(text: str) -> list[float]:
 
 
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
-    """全カテゴリから検索"""
+    """Search across all categories"""
     query_embedding = get_embedding(query)
     cur.execute("""
         SELECT title, body, category,
@@ -71,7 +71,7 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
 
 
 def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
-    """カテゴリ絞り込み検索"""
+    """Search filtered by category"""
     query_embedding = get_embedding(query)
     cur.execute("""
         SELECT title, body, category,
@@ -89,7 +89,7 @@ def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
 
 
 def list_categories() -> list[dict]:
-    """カテゴリ一覧を取得"""
+    """Get the list of categories"""
     cur.execute("""
         SELECT category, COUNT(*) as count
         FROM documents
@@ -99,24 +99,24 @@ def list_categories() -> list[dict]:
     return [{"category": r[0], "count": r[1]} for r in rows]
 
 
-# ── Tool定義 ─────────────────────────────────────────────────
+# ── Tool definitions ─────────────────────────────────────────
 SEARCH_TOOLS = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
             name="search_documents",
-            description="全カテゴリのドキュメントからクエリに関連するものを検索する",
+            description="Search documents in all categories for those relevant to the query",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query"],
             ),
         ),
         types.FunctionDeclaration(
             name="search_by_category",
-            description="特定カテゴリのドキュメントだけを検索する",
+            description="Search documents in a specific category only",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
@@ -129,7 +129,7 @@ SEARCH_TOOLS = types.Tool(
         ),
         types.FunctionDeclaration(
             name="list_categories",
-            description="DBのカテゴリ一覧を返す",
+            description="Return the list of categories in the DB",
             parameters=types.Schema(type=types.Type.OBJECT, properties={}),
         ),
     ]
@@ -148,19 +148,19 @@ def dispatch(func_name: str, func_args: dict):
 
 def run_search_worker(question: str) -> dict:
     """
-    検索ワーカーのメイン関数
+    Main function of the search worker
 
     Args:
-        question: 検索する質問
+        question: the question to search for
 
     Returns:
         {
-            "docs": [検索されたドキュメントのリスト],
-            "steps": [実行したステップ数],
+            "docs": [list of retrieved documents],
+            "steps": [number of steps executed],
             "worker": "search"
         }
     """
-    print(f"  [検索ワーカー] 質問: {question[:40]}...")
+    print(f"  [Search worker] Question: {question[:40]}...")
 
     contents = [
         types.Content(role="user", parts=[types.Part(text=question)])
@@ -198,9 +198,9 @@ def run_search_worker(question: str) -> dict:
             func_args = dict(part.function_call.args)
             result = dispatch(func_name, func_args)
             steps += 1
-            print(f"  [検索ワーカー] {func_name} → {len(result) if isinstance(result, list) else result}件")
+            print(f"  [Search worker] {func_name} → {len(result) if isinstance(result, list) else result} results")
 
-            # 検索結果を蓄積
+            # Accumulate search results
             if func_name in ("search_documents", "search_by_category") and isinstance(result, list):
                 docs.extend(result)
 
@@ -221,7 +221,7 @@ def run_search_worker(question: str) -> dict:
         else:
             break
 
-    # 重複除去（タイトルで）
+    # Deduplicate (by title)
     seen = set()
     unique_docs = []
     for doc in docs:
@@ -229,7 +229,7 @@ def run_search_worker(question: str) -> dict:
             seen.add(doc["title"])
             unique_docs.append(doc)
 
-    print(f"  [検索ワーカー] 完了: {len(unique_docs)}件のドキュメントを取得")
+    print(f"  [Search worker] Done: retrieved {len(unique_docs)} documents")
     return {
         "docs": unique_docs,
         "steps": steps,

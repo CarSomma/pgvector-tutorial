@@ -9,6 +9,6 @@ client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 result = client.models.embed_content(
     model="gemini-embedding-2",
-    contents="テスト",
+    contents="test",
 )
-print(f"gemini-embedding-2: {len(result.embeddings[0].values)}次元")
+print(f"gemini-embedding-2: {len(result.embeddings[0].values)} dimensions")

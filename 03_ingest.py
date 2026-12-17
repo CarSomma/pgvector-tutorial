@@ -31,8 +31,8 @@ def get_embedding(text: str) -> list[float]:
     return result.embeddings[0].values
 
 def insert_document(title: str, body: str, category: str) -> int:
-    """ドキュメントをEmbeddingと一緒に格納する"""
-    # タイトルと本文を結合してEmbedding生成
+    """Store a document together with its embedding"""
+    # Concatenate title and body and generate the embedding
     text_to_embed = f"{title}\n\n{body}"
     embedding = get_embedding(text_to_embed)
 
@@ -47,42 +47,42 @@ def insert_document(title: str, body: str, category: str) -> int:
     return doc_id
 
 
-# サンプルドキュメントを格納
+# Insert sample documents
 sample_docs = [
     {
-        "title": "機械学習モデルの評価指標",
-        "body": "精度、再現率、F1スコアなどの評価指標について解説します。"
-                "分類問題では混同行列を使って各指標を計算します。"
-                "F1スコアはPrecision（適合率）とRecall（再現率）の調和平均で、"
-                "F1 = 2 × Precision × Recall ÷ (Precision + Recall) で計算します。",
+        "title": "Evaluation metrics for machine learning models",
+        "body": "Explains evaluation metrics such as accuracy, recall and the F1 score."
+                " For classification problems, each metric is computed from the confusion matrix."
+                " The F1 score is the harmonic mean of Precision and Recall,"
+                " computed as F1 = 2 × Precision × Recall ÷ (Precision + Recall).",
         "category": "ML",
     },
     {
-        "title": "scikit-learnによるモデル評価",
-        "body": "Pythonのscikit-learnライブラリを使ってモデルを評価する方法。"
-                "cross_val_scoreやclassification_reportの使い方を説明します。",
+        "title": "Model evaluation with scikit-learn",
+        "body": "How to evaluate models with Python's scikit-learn library."
+                " Explains how to use cross_val_score and classification_report.",
         "category": "ML",
     },
     {
-        "title": "Pandasによるデータ前処理",
-        "body": "欠損値処理、型変換、外れ値の扱い方を説明します。"
-                "DataFrameの基本操作とクリーニング手順を解説します。",
+        "title": "Data preprocessing with Pandas",
+        "body": "Explains how to handle missing values, type conversion and outliers."
+                " Covers basic DataFrame operations and cleaning steps.",
         "category": "Python",
     },
     {
-        "title": "AWSコスト最適化の実践",
-        "body": "EC2インスタンスタイプの選定、スポットインスタンス活用、"
-                "不要リソースの削除によるコスト削減手法を紹介します。",
+        "title": "AWS cost optimization in practice",
+        "body": "Introduces cost reduction techniques: choosing EC2 instance types, using spot instances,"
+                " and deleting unused resources.",
         "category": "Cloud",
     },
     {
-        "title": "Kubernetes Podの基本",
-        "body": "Kubernetesにおける最小デプロイ単位であるPodの概念と、"
-                "YAMLによるマニフェスト定義の書き方を解説します。",
+        "title": "Kubernetes Pod basics",
+        "body": "Explains the concept of the Pod, the smallest deployable unit in Kubernetes,"
+                " and how to write manifest definitions in YAML.",
         "category": "Cloud",
     },
 ]
 
 for doc in sample_docs:
     doc_id = insert_document(doc["title"], doc["body"], doc["category"])
-    print(f"格納完了: id={doc_id} / {doc['title']}")
+    print(f"Stored: id={doc_id} / {doc['title']}")

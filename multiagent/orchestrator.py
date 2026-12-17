@@ -1,9 +1,9 @@
 # multiagent/orchestrator.py
 """
-オーケストレーター
+Orchestrator
 
-役割: ユーザーの質問を受け取り、ワーカーに指示して結果を統合する
-責任: タスク分解・ワーカー呼び出し・結果統合
+Role: receives the user's question, instructs the workers and merges their results
+Responsibilities: task decomposition, calling workers, merging results
 """
 import sys
 import os
@@ -20,36 +20,36 @@ load_dotenv()
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# オーケストレーターのシステムプロンプト
-ORCHESTRATOR_SYSTEM = """あなたはタスクを分解して複数のワーカーに指示するオーケストレーターです。
+# Orchestrator system prompt
+ORCHESTRATOR_SYSTEM = """You are an orchestrator that breaks tasks down and instructs multiple workers.
 
-あなたの役割:
-1. ユーザーの質問を受け取る
-2. 検索ワーカーが取得したドキュメントをもとに回答を生成する
-3. 品質チェックの結果を確認して必要なら回答を改善する
-4. 最終回答をユーザーに返す
+Your role:
+1. Receive the user's question
+2. Generate an answer from the documents retrieved by the search worker
+3. Check the quality-check result and improve the answer if needed
+4. Return the final answer to the user
 
-制約:
-- 参照ドキュメントに基づいて回答すること
-- 品質スコアが0.7未満の場合は回答を改善すること
-- 簡潔で正確な回答を心がけること
+Constraints:
+- Base the answer on the reference documents
+- Improve the answer if the quality score is below 0.7
+- Aim for concise, accurate answers
 """
 
 
 def generate_answer(question: str, docs: list[dict]) -> str:
-    """検索結果をもとに回答を生成する"""
-    time.sleep(15)  # ← この行を追加（レート制限対策）
+    """Generate an answer from the search results"""
+    time.sleep(15)  # ← add this line (rate-limit workaround)
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in docs])
 
-    prompt = f"""以下のドキュメントを参考に、質問に答えてください。
+    prompt = f"""Answer the question using the documents below.
 
-# 参照ドキュメント
+# Reference documents
 {context}
 
-# 質問
+# Question
 {question}
 
-# 回答（ドキュメントに基づいて簡潔に）"""
+# Answer (concise, based on the documents)"""
 
     for attempt in range(3):
         try:
@@ -66,28 +66,28 @@ def generate_answer(question: str, docs: list[dict]) -> str:
                 time.sleep((attempt + 1) * 10)
             else:
                 raise
-    return "回答を生成できませんでした。"
+    return "Could not generate an answer."
 
 
 def improve_answer(question: str, docs: list[dict], answer: str, feedback: str) -> str:
-    """品質チェックのフィードバックをもとに回答を改善する"""
+    """Improve the answer based on the quality-check feedback"""
     context = "\n\n".join([f"【{d['title']}】\n{d['body']}" for d in docs])
 
-    prompt = f"""以下の回答を改善してください。
+    prompt = f"""Improve the answer below.
 
-# 質問
+# Question
 {question}
 
-# 参照ドキュメント
+# Reference documents
 {context}
 
-# 現在の回答
+# Current answer
 {answer}
 
-# 改善フィードバック
+# Improvement feedback
 {feedback}
 
-# 改善した回答"""
+# Improved answer"""
 
     for attempt in range(3):
         try:
@@ -106,69 +106,69 @@ def improve_answer(question: str, docs: list[dict], answer: str, feedback: str) 
 
 def run_orchestrator(question: str) -> dict:
     """
-    オーケストレーターのメイン関数
+    Main function of the orchestrator
 
-    処理フロー:
-    1. 検索ワーカーに検索を依頼
-    2. 検索結果をもとに回答を生成
-    3. 品質チェックワーカーに評価を依頼
-    4. スコアが低ければ回答を改善
-    5. 最終回答を返す
+    Flow:
+    1. Ask the search worker to search
+    2. Generate an answer from the search results
+    3. Ask the quality-check worker to evaluate it
+    4. Improve the answer if the score is low
+    5. Return the final answer
 
     Args:
-        question: ユーザーの質問
+        question: the user's question
 
     Returns:
         {
-            "answer": 最終回答,
-            "quality": 品質スコア,
-            "docs_count": 検索したドキュメント数,
-            "improved": 改善したかどうか
+            "answer": final answer,
+            "quality": quality score,
+            "docs_count": number of documents retrieved,
+            "improved": whether the answer was improved
         }
     """
     print(f"\n{'='*60}")
-    print(f"オーケストレーター起動")
-    print(f"質問: {question}")
+    print(f"Orchestrator started")
+    print(f"Question: {question}")
     print(f"{'='*60}")
 
-    # ── Step 1: 検索ワーカーに検索を依頼 ────────────────────
-    print("\n[Step 1] 検索ワーカーに依頼...")
+    # ── Step 1: ask the search worker to search ─────────────
+    print("\n[Step 1] Asking the search worker...")
     search_result = run_search_worker(question)
     docs = search_result["docs"]
 
     if not docs:
         return {
-            "answer": "関連するドキュメントが見つかりませんでした。",
+            "answer": "No relevant documents were found.",
             "quality": {"overall": 0.0},
             "docs_count": 0,
             "improved": False,
         }
 
-    print(f"  → {len(docs)}件のドキュメントを取得")
+    print(f"  → Retrieved {len(docs)} documents")
 
-    # ── Step 2: 回答を生成 ───────────────────────────────────
-    print("\n[Step 2] 回答を生成中...")
+    # ── Step 2: generate the answer ──────────────────────────
+    print("\n[Step 2] Generating the answer...")
     answer = generate_answer(question, docs)
-    print(f"  → 回答生成完了（{len(answer)}文字）")
+    print(f"  → Answer generated ({len(answer)} characters)")
 
-    # ── Step 3: 品質チェックワーカーに評価を依頼 ────────────
-    print("\n[Step 3] 品質チェックワーカーに依頼...")
+    # ── Step 3: ask the quality-check worker to evaluate ────
+    print("\n[Step 3] Asking the quality-check worker...")
     quality = run_quality_worker(question, docs, answer)
 
     improved = False
 
-    # ── Step 4: 品質が低ければ改善 ──────────────────────────
+    # ── Step 4: improve if quality is low ───────────────────
     if quality.get("overall", 0) < 0.7:
-        print(f"\n[Step 4] 品質スコア {quality.get('overall')} < 0.7 → 回答を改善...")
-        feedback = quality.get("feedback", "回答を改善してください")
+        print(f"\n[Step 4] Quality score {quality.get('overall')} < 0.7 → improving the answer...")
+        feedback = quality.get("feedback", "Please improve the answer")
         answer = improve_answer(question, docs, answer, feedback)
         improved = True
-        print(f"  → 回答改善完了")
+        print(f"  → Answer improved")
     else:
-        print(f"\n[Step 4] 品質スコア {quality.get('overall')} ≥ 0.7 → 改善不要")
+        print(f"\n[Step 4] Quality score {quality.get('overall')} ≥ 0.7 → no improvement needed")
 
     print(f"\n{'='*60}")
-    print("オーケストレーター完了")
+    print("Orchestrator finished")
     print(f"{'='*60}")
 
     return {

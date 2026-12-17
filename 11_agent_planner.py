@@ -79,32 +79,32 @@ tools = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
             name="search_documents",
-            description="全カテゴリから関連ドキュメントを検索する。",
+            description="Search all categories for relevant documents.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query"],
             ),
         ),
         types.FunctionDeclaration(
             name="search_by_category",
-            description="特定カテゴリのドキュメントだけを検索する。",
+            description="Search only the documents in a specific category.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "category": types.Schema(type=types.Type.STRING, description="カテゴリ名（ML/Python/Cloud）"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "category": types.Schema(type=types.Type.STRING, description="Category name (ML/Python/Cloud)"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query", "category"],
             ),
         ),
         types.FunctionDeclaration(
             name="list_categories",
-            description="DBに存在するカテゴリ一覧を取得する。",
+            description="Get the list of categories in the DB.",
             parameters=types.Schema(type=types.Type.OBJECT, properties={}),
         ),
     ]
@@ -135,46 +135,46 @@ def generate_with_retry(contents, tools_obj, system_instruction=None, max_attemp
         except Exception as e:
             if ("503" in str(e) or "429" in str(e)) and attempt < max_attempts - 1:
                 wait = (attempt + 1) * 10
-                print(f"サーバー混雑、{wait}秒待ってリトライ ({attempt+1}/{max_attempts-1})...")
+                print(f"Server busy, retrying in {wait}s ({attempt+1}/{max_attempts-1})...")
                 time.sleep(wait)
             else:
                 raise
 
 
 # ══════════════════════════════════════════
-# Phase 1: 計画（Plan）
-# LLMにまず「何をどの順番でやるか」を考えさせる
+# Phase 1: Plan
+# First let the LLM think about "what to do and in which order"
 # ══════════════════════════════════════════
 def plan(task: str) -> str:
-    print(f"\n[Phase 1] 計画を立てています...")
+    print(f"\n[Phase 1] Making a plan...")
 
     response = client.models.generate_content(
         model="gemini-2.5-flash",
-        contents=f"""以下のタスクを達成するための実行計画を立ててください。
-使えるツール: search_documents, search_by_category, list_categories
+        contents=f"""Make an execution plan to accomplish the task below.
+Available tools: search_documents, search_by_category, list_categories
 
-タスク: {task}
+Task: {task}
 
-計画を箇条書きで簡潔に書いてください（3〜5ステップ）。""",
+Write the plan briefly as a bulleted list (3–5 steps).""",
     )
     plan_text = response.candidates[0].content.parts[0].text
-    print(f"計画:\n{plan_text}")
+    print(f"Plan:\n{plan_text}")
     return plan_text
 
 
 # ══════════════════════════════════════════
-# Phase 2: 実行（Execute）
-# 計画に基づいてエージェントを実行する
+# Phase 2: Execute
+# Run the agent according to the plan
 # ══════════════════════════════════════════
 def execute(task: str, plan_text: str, max_steps: int = 8) -> str:
-    print(f"\n[Phase 2] 計画を実行しています...")
+    print(f"\n[Phase 2] Executing the plan...")
 
-    system_instruction = f"""以下の計画に従ってタスクを実行してください。
+    system_instruction = f"""Carry out the task according to the plan below.
 
-計画:
+Plan:
 {plan_text}
 
-計画通りに進め、各ステップでツールを使って情報を収集してから最終回答を生成してください。"""
+Follow the plan, gather information with the tools at each step, then generate the final answer."""
 
     contents = [types.Content(role="user", parts=[types.Part(text=task)])]
 
@@ -185,7 +185,7 @@ def execute(task: str, plan_text: str, max_steps: int = 8) -> str:
 
         candidates = response.candidates
         if not candidates or not candidates[0].content or not candidates[0].content.parts:
-            return "（回答を取得できませんでした）"
+            return "(Could not get an answer)"
 
         part = candidates[0].content.parts[0]
 
@@ -195,7 +195,7 @@ def execute(task: str, plan_text: str, max_steps: int = 8) -> str:
             print(f"  → {func_name}({func_args})")
 
             result = dispatch(func_name, func_args)
-            print(f"  → {len(result) if isinstance(result, list) else result}件")
+            print(f"  → {len(result) if isinstance(result, list) else result} results")
 
             contents.append(
                 types.Content(role="model", parts=[types.Part(function_call=part.function_call)])
@@ -213,61 +213,61 @@ def execute(task: str, plan_text: str, max_steps: int = 8) -> str:
             )
         else:
             text_parts = [p.text for p in candidates[0].content.parts if hasattr(p, 'text') and p.text]
-            return "\n".join(text_parts) if text_parts else "（回答を取得できませんでした）"
+            return "\n".join(text_parts) if text_parts else "(Could not get an answer)"
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
 # ══════════════════════════════════════════
-# Phase 3: 評価（Evaluate）
-# 結果がタスクを満たしているか評価する
+# Phase 3: Evaluate
+# Evaluate whether the result satisfies the task
 # ══════════════════════════════════════════
 def evaluate(task: str, result: str) -> str:
-    print(f"\n[Phase 3] 結果を評価しています...")
+    print(f"\n[Phase 3] Evaluating the result...")
 
     response = client.models.generate_content(
         model="gemini-2.5-flash",
-        contents=f"""以下のタスクと回答を評価してください。
+        contents=f"""Evaluate the task and answer below.
 
-タスク: {task}
+Task: {task}
 
-回答: {result}
+Answer: {result}
 
-評価項目:
-1. タスクの要求を満たしているか（Yes/No）
-2. 不足している情報があれば指摘してください
-3. 総合評価（1〜5点）
+Evaluation criteria:
+1. Does it meet the task's requirements? (Yes/No)
+2. Point out any missing information
+3. Overall rating (1–5)
 
-簡潔に回答してください。""",
+Answer briefly.""",
     )
     evaluation = response.candidates[0].content.parts[0].text
-    print(f"評価結果:\n{evaluation}")
+    print(f"Evaluation result:\n{evaluation}")
     return evaluation
 
 
 # ══════════════════════════════════════════
-# Plan→Execute→Evaluate の統合実行
+# Run Plan→Execute→Evaluate end to end
 # ══════════════════════════════════════════
 def plan_execute_evaluate(task: str):
     print(f"\n{'='*60}")
-    print(f"タスク: {task}")
+    print(f"Task: {task}")
     print(f"{'='*60}")
 
-    # Phase 1: 計画
+    # Phase 1: Plan
     plan_text = plan(task)
 
-    # Phase 2: 実行
+    # Phase 2: Execute
     result = execute(task, plan_text)
-    print(f"\n[実行結果]\n{result}")
+    print(f"\n[Execution result]\n{result}")
 
-    # Phase 3: 評価
+    # Phase 3: Evaluate
     evaluate(task, result)
 
 
 # ══════════════════════════════════════════
-# 実行
+# Run
 # ══════════════════════════════════════════
 plan_execute_evaluate(
-    "機械学習とクラウド技術の両方について調査して、"
-    "それぞれの主要なトピックをまとめてください。"
+    "Research both machine learning and cloud technology,"
+    " and summarize the main topics of each."
 )

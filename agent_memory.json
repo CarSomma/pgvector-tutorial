@@ -1,19 +1,19 @@
 {
   "facts": [
     {
-      "fact": "F1スコアは機械学習の分類問題における評価指標です。",
+      "fact": "The F1 score is an evaluation metric for classification problems in machine learning.",
       "timestamp": "2026-06-11T06:14:02.265269"
     },
     {
-      "fact": "F1スコアはPrecision（適合率）とRecall（再現率）の調和平均で計算されます。",
+      "fact": "The F1 score is calculated as the harmonic mean of Precision and Recall.",
       "timestamp": "2026-06-11T06:14:03.288993"
     },
     {
-      "fact": "F1スコアの計算式は F1 = 2 × Precision × Recall ÷ (Precision + Recall) です。",
+      "fact": "The F1 score formula is F1 = 2 × Precision × Recall ÷ (Precision + Recall).",
       "timestamp": "2026-06-11T06:14:04.618552"
     },
     {
-      "fact": "F1スコアは、分類問題における機械学習モデルの評価指標の一つです。Precision（適合率）とRecall（再現率）の調和平均で計算され、F1 = 2 × Precision × Recall ÷ (Precision + Recall) という式で表されます。",
+      "fact": "The F1 score is one of the evaluation metrics for machine learning models in classification problems. It is calculated as the harmonic mean of Precision and Recall, using the formula F1 = 2 × Precision × Recall ÷ (Precision + Recall).",
       "timestamp": "2026-06-13T06:28:50.421883"
     }
   ],

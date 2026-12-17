@@ -23,25 +23,25 @@ cur = conn.cursor()
 
 
 # ══════════════════════════════════════════
-# Long-term Memory: ファイルで永続化
+# Long-term Memory: persisted to a file
 # ══════════════════════════════════════════
 MEMORY_FILE = "agent_memory.json"
 
 def load_memory() -> dict:
-    """保存済みの記憶を読み込む"""
+    """Load the saved memory"""
     if os.path.exists(MEMORY_FILE):
         with open(MEMORY_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     return {"facts": [], "searches": []}
 
 def save_memory(memory: dict):
-    """記憶をファイルに保存する"""
+    """Save the memory to a file"""
     with open(MEMORY_FILE, "w", encoding="utf-8") as f:
         json.dump(memory, f, ensure_ascii=False, indent=2)
 
 
 # ══════════════════════════════════════════
-# ツール定義（検索 + メモリ操作）
+# Tool definitions (search + memory operations)
 # ══════════════════════════════════════════
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
     result = client.models.embed_content(
@@ -68,58 +68,58 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
 
 
 def remember_fact(fact: str) -> dict:
-    """重要な情報を長期記憶に保存する"""
+    """Save important information to long-term memory"""
     memory = load_memory()
     memory["facts"].append({
         "fact": fact,
         "timestamp": datetime.now().isoformat()
     })
     save_memory(memory)
-    return {"status": "保存しました", "fact": fact}
+    return {"status": "Saved", "fact": fact}
 
 
 def recall_facts() -> list[dict]:
-    """長期記憶から保存済みの情報を取り出す"""
+    """Retrieve saved information from long-term memory"""
     memory = load_memory()
     return memory["facts"]
 
 
 def clear_memory() -> dict:
-    """長期記憶をリセットする"""
+    """Reset long-term memory"""
     save_memory({"facts": [], "searches": []})
-    return {"status": "メモリをクリアしました"}
+    return {"status": "Memory cleared"}
 
 
 tools = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
             name="search_documents",
-            description="Vector DBからドキュメントを検索する。",
+            description="Search documents in the vector DB.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results"),
                 },
                 required=["query"],
             ),
         ),
         types.FunctionDeclaration(
             name="remember_fact",
-            description="重要な情報や学んだことを長期記憶に保存する。"
-                        "次回の会話でも使いたい情報はここに保存する。",
+            description="Save important information or things learned to long-term memory."
+                        " Save here any information you want to use in future conversations.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "fact": types.Schema(type=types.Type.STRING, description="保存する情報"),
+                    "fact": types.Schema(type=types.Type.STRING, description="Information to save"),
                 },
                 required=["fact"],
             ),
         ),
         types.FunctionDeclaration(
             name="recall_facts",
-            description="長期記憶に保存されている情報を取り出す。"
-                        "以前学んだことを確認したいときに使う。",
+            description="Retrieve the information stored in long-term memory."
+                        " Use when you want to check what you learned before.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={},
@@ -127,7 +127,7 @@ tools = types.Tool(
         ),
         types.FunctionDeclaration(
             name="clear_memory",
-            description="長期記憶をすべて削除してリセットする。",
+            description="Delete everything in long-term memory and reset it.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={},
@@ -166,21 +166,21 @@ def generate_with_retry(contents, tools_obj, system_instruction=None, max_attemp
         except Exception as e:
             if ("503" in str(e) or "429" in str(e)) and attempt < max_attempts - 1:
                 wait = (attempt + 1) * 10
-                print(f"サーバー混雑、{wait}秒待ってリトライ ({attempt+1}/{max_attempts-1})...")
+                print(f"Server busy, retrying in {wait}s ({attempt+1}/{max_attempts-1})...")
                 time.sleep(wait)
             else:
                 raise
 
 
 def agent(task: str, max_steps: int = 8) -> str:
-    print(f"\nタスク: {task}")
+    print(f"\nTask: {task}")
     print("=" * 60)
 
-    # システムプロンプト: エージェントの役割と行動指針
-    system_instruction = """あなたは学習支援エージェントです。
-- 重要な情報を学んだら remember_fact で長期記憶に保存してください
-- タスク開始時に recall_facts で過去の記憶を確認してください
-- 記憶を活用して、より質の高い回答を提供してください"""
+    # System prompt: the agent's role and guidelines
+    system_instruction = """You are a learning-support agent.
+- When you learn important information, save it to long-term memory with remember_fact
+- At the start of a task, check past memories with recall_facts
+- Use your memory to give higher-quality answers"""
 
     contents = [types.Content(role="user", parts=[types.Part(text=task)])]
 
@@ -191,7 +191,7 @@ def agent(task: str, max_steps: int = 8) -> str:
 
         candidates = response.candidates
         if not candidates or not candidates[0].content or not candidates[0].content.parts:
-            return "（回答を取得できませんでした）"
+            return "(Could not get an answer)"
 
         part = candidates[0].content.parts[0]
 
@@ -203,7 +203,7 @@ def agent(task: str, max_steps: int = 8) -> str:
             result = dispatch(func_name, func_args)
 
             if isinstance(result, list):
-                print(f"  → {len(result)}件")
+                print(f"  → {len(result)} results")
             else:
                 print(f"  → {result}")
 
@@ -223,22 +223,22 @@ def agent(task: str, max_steps: int = 8) -> str:
             )
         else:
             text_parts = [p.text for p in candidates[0].content.parts if hasattr(p, 'text') and p.text]
-            print(f"\n[完了] {step + 1}ステップで達成")
-            return "\n".join(text_parts) if text_parts else "（回答を取得できませんでした）"
+            print(f"\n[Done] Completed in {step + 1} steps")
+            return "\n".join(text_parts) if text_parts else "(Could not get an answer)"
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
 # ══════════════════════════════════════════
-# 実行
+# Run
 # ══════════════════════════════════════════
 
-# 1回目: 学習して記憶に保存
+# 1st run: learn and save to memory
 print(agent(
-    "F1スコアについて調べて、重要なポイントを長期記憶に保存してください。"
+    "Look up the F1 score and save the key points to long-term memory."
 ))
 
-# 2回目: 記憶を使って回答（DBを再検索しなくても答えられるはず）
+# 2nd run: answer using memory (should be answerable without searching the DB again)
 print(agent(
-    "以前学んだF1スコアの情報を思い出して、簡単にまとめてください。"
+    "Recall what you learned earlier about the F1 score and summarize it briefly."
 ))

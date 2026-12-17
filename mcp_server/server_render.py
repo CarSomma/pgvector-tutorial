@@ -10,22 +10,22 @@ load_dotenv()
 
 mcp = FastMCP(
     name="pgvector-search",
-    instructions="pgvectorを使ったドキュメント検索サーバーです。"
-                 "機械学習・Python・クラウドに関するドキュメントを検索できます。"
+    instructions="A document search server using pgvector."
+                 " It can search documents about machine learning, Python and the cloud."
 )
 
 gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# ── DB接続（環境変数から取得） ──────────────────────────────────
-# ローカル: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
-# Render:  DATABASE_URL（Renderが自動設定、またはSupabaseのURLを設定）
+# ── DB connection (from environment variables) ──────────────────
+# Local: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
+# Render:  DATABASE_URL (set automatically by Render, or set to the Supabase URL)
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if DATABASE_URL:
-    # Render / Supabase の接続文字列を使う
+    # Use the Render / Supabase connection string
     conn = psycopg2.connect(DATABASE_URL, sslmode="require")
 else:
-    # ローカル用フォールバック
+    # Fallback for local use
     conn = psycopg2.connect(
         host=os.getenv("SUPABASE_HOST", os.getenv("DB_HOST")),
         port=os.getenv("SUPABASE_PORT", os.getenv("DB_PORT")),
@@ -53,14 +53,14 @@ def get_embedding(text: str) -> list[float]:
 @mcp.tool
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
     """
-    全カテゴリのドキュメントからクエリに関連するものを検索する。
+    Search documents in all categories for those relevant to the query.
 
     Args:
-        query: 検索クエリ
-        top_k: 取得するドキュメント数（デフォルト: 3）
+        query: search query
+        top_k: number of documents to retrieve (default: 3)
 
     Returns:
-        タイトル・本文・カテゴリ・類似度スコアのリスト
+        List of title, content, category and similarity score
     """
     query_embedding = get_embedding(query)
     cur.execute("""
@@ -80,15 +80,15 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
 @mcp.tool
 def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
     """
-    特定カテゴリのドキュメントだけを検索する。
+    Search documents in a specific category only.
 
     Args:
-        query: 検索クエリ
-        category: カテゴリ名（ML / Python / Cloud）
-        top_k: 取得するドキュメント数（デフォルト: 3）
+        query: search query
+        category: category name (ML / Python / Cloud)
+        top_k: number of documents to retrieve (default: 3)
 
     Returns:
-        タイトル・本文・カテゴリ・類似度スコアのリスト
+        List of title, content, category and similarity score
     """
     query_embedding = get_embedding(query)
     cur.execute("""
@@ -109,10 +109,10 @@ def search_by_category(query: str, category: str, top_k: int = 3) -> list[dict]:
 @mcp.tool
 def list_categories() -> list[dict]:
     """
-    DBに存在するカテゴリとドキュメント数の一覧を返す。
+    Return the list of categories in the DB and their document counts.
 
     Returns:
-        カテゴリ名とドキュメント数のリスト
+        List of category names and document counts
     """
     cur.execute("""
         SELECT category, COUNT(*) as count
@@ -133,12 +133,12 @@ def get_categories_resource() -> str:
         ORDER BY count DESC;
     """)
     rows = cur.fetchall()
-    lines = [f"- {r[0]}: {r[1]}件" for r in rows]
-    return "利用可能なカテゴリ:\n" + "\n".join(lines)
+    lines = [f"- {r[0]}: {r[1]} documents" for r in rows]
+    return "Available categories:\n" + "\n".join(lines)
 
 
 if __name__ == "__main__":
-    port = int(os.getenv("PORT", 8000))  # RenderはPORT環境変数を自動設定
+    port = int(os.getenv("PORT", 8000))  # Render sets the PORT environment variable automatically
     mcp.run(
         transport="streamable-http",
         host="0.0.0.0",

@@ -13,7 +13,7 @@ on:
     branches: [main]
 
 jobs:
-  # ── Job 1: 入力検証テスト ────────────────────────────────────
+  # ── Job 1: input validation tests ──────────────────────────────
   security-test:
     name: Security Validation
     runs-on: ubuntu-latest
@@ -36,11 +36,11 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 
-  # ── Job 2: RAG品質評価（Evalsゲート） ───────────────────────
+  # ── Job 2: RAG quality evaluation (evals gate) ──────────────
   eval-gate:
     name: RAG Quality Gate
     runs-on: ubuntu-latest
-    needs: security-test  # セキュリティテストが通った後に実行
+    needs: security-test  # Run after the security tests pass
 
     services:
       postgres:
@@ -94,20 +94,20 @@ jobs:
 
       - name: Upload eval report
         uses: actions/upload-artifact@v4
-        if: always()  # 失敗してもレポートをアップロード
+        if: always()  # Upload the report even on failure
         with:
           name: eval-report
           path: llmops/eval_report.json
 
-  # ── Job 3: デプロイ（品質ゲートを通過した場合のみ） ─────────
+  # ── Job 3: deploy (only if the quality gate passes) ─────────────
   deploy:
     name: Deploy to Render
     runs-on: ubuntu-latest
-    needs: eval-gate  # 評価ゲートが通った後にデプロイ
+    needs: eval-gate  # Deploy after the evaluation gate passes
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
       - name: Deploy to Render
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
-        # Renderのデプロイフックは Render Dashboard → Settings → Deploy Hook で取得
+        # Get the Render deploy hook from Render Dashboard → Settings → Deploy Hook

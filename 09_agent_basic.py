@@ -22,10 +22,10 @@ cur = conn.cursor()
 
 
 # ══════════════════════════════════════════
-# ツール①: Vector DB検索
+# Tool ①: vector DB search
 # ══════════════════════════════════════════
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
-    """Vector DBからドキュメントを検索する"""
+    """Search documents in the vector DB"""
     result = client.models.embed_content(
         model="gemini-embedding-001",
         contents=query,
@@ -52,10 +52,10 @@ def search_documents(query: str, top_k: int = 3) -> list[dict]:
 
 
 # ══════════════════════════════════════════
-# ツール②: カテゴリ一覧取得
+# Tool ②: list categories
 # ══════════════════════════════════════════
 def list_categories() -> list[dict]:
-    """DBに存在するカテゴリとドキュメント数を返す"""
+    """Return the categories in the DB and their document counts"""
     cur.execute("""
         SELECT category, COUNT(*) as count
         FROM documents
@@ -67,12 +67,12 @@ def list_categories() -> list[dict]:
 
 
 # ══════════════════════════════════════════
-# ツール③: 類似度スコアの統計計算
+# Tool ③: similarity score statistics
 # ══════════════════════════════════════════
 def calculate_stats(scores: list[float]) -> dict:
-    """類似度スコアの統計情報を計算する"""
+    """Compute statistics for the similarity scores"""
     if not scores:
-        return {"error": "スコアが空です"}
+        return {"error": "No scores given"}
     return {
         "count": len(scores),
         "average": round(sum(scores) / len(scores), 4),
@@ -82,27 +82,27 @@ def calculate_stats(scores: list[float]) -> dict:
 
 
 # ══════════════════════════════════════════
-# ツール定義
+# Tool definitions
 # ══════════════════════════════════════════
 tools = types.Tool(
     function_declarations=[
         types.FunctionDeclaration(
             name="search_documents",
-            description="ユーザーの質問に関連するドキュメントをVector DBから検索する。"
-                        "情報を調べる必要があるときに使う。",
+            description="Search the vector DB for documents related to the user's question."
+                        " Use when you need to look up information.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
-                    "query": types.Schema(type=types.Type.STRING, description="検索クエリ"),
-                    "top_k": types.Schema(type=types.Type.INTEGER, description="取得件数。デフォルト3。"),
+                    "query": types.Schema(type=types.Type.STRING, description="Search query"),
+                    "top_k": types.Schema(type=types.Type.INTEGER, description="Number of results. Default 3."),
                 },
                 required=["query"],
             ),
         ),
         types.FunctionDeclaration(
             name="list_categories",
-            description="DBに存在するカテゴリとドキュメント数の一覧を取得する。"
-                        "どんなカテゴリがあるか確認したいときに使う。",
+            description="Get the list of categories in the DB and their document counts."
+                        " Use when you want to check which categories exist.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={},
@@ -110,14 +110,14 @@ tools = types.Tool(
         ),
         types.FunctionDeclaration(
             name="calculate_stats",
-            description="類似度スコアのリストを受け取り、平均・最大・最小などの統計情報を計算する。",
+            description="Take a list of similarity scores and compute statistics such as mean, max and min.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
                     "scores": types.Schema(
                         type=types.Type.ARRAY,
                         items=types.Schema(type=types.Type.NUMBER),
-                        description="類似度スコアのリスト（0〜1の数値）",
+                        description="List of similarity scores (numbers between 0 and 1)",
                     ),
                 },
                 required=["scores"],
@@ -128,10 +128,10 @@ tools = types.Tool(
 
 
 # ══════════════════════════════════════════
-# ディスパッチャー（ツール名→関数の対応）
+# Dispatcher (tool name → function mapping)
 # ══════════════════════════════════════════
 def dispatch(func_name: str, func_args: dict):
-    """LLMから返ってきたツール名で実際の関数を呼び出す"""
+    """Call the actual function for the tool name returned by the LLM"""
     if func_name == "search_documents":
         return search_documents(**func_args)
     elif func_name == "list_categories":
@@ -142,7 +142,7 @@ def dispatch(func_name: str, func_args: dict):
 
 
 # ══════════════════════════════════════════
-# リトライ処理
+# Retry logic
 # ══════════════════════════════════════════
 def generate_with_retry(contents, tools_obj, max_attempts=5):
     for attempt in range(max_attempts):
@@ -155,23 +155,23 @@ def generate_with_retry(contents, tools_obj, max_attempts=5):
         except Exception as e:
             if ("503" in str(e) or "429" in str(e)) and attempt < max_attempts - 1:
                 wait = (attempt + 1) * 10
-                print(f"サーバー混雑、{wait}秒待ってリトライ ({attempt+1}/{max_attempts-1})...")
+                print(f"Server busy, retrying in {wait}s ({attempt+1}/{max_attempts-1})...")
                 time.sleep(wait)
             else:
                 raise
 
 
 # ══════════════════════════════════════════
-# Agentのメインループ
+# Agent main loop
 # ══════════════════════════════════════════
 def agent(task: str, max_steps: int = 8) -> str:
     """
-    複数ツールを自律的に組み合わせてタスクを達成するエージェント
+    Agent that combines multiple tools on its own to complete a task
 
-    ReActパターン:
+    ReAct pattern:
       Reasoning → Acting → Observation → Reasoning → ...
     """
-    print(f"\nタスク: {task}")
+    print(f"\nTask: {task}")
     print("=" * 60)
 
     contents = [types.Content(role="user", parts=[types.Part(text=task)])]
@@ -183,21 +183,21 @@ def agent(task: str, max_steps: int = 8) -> str:
 
         candidates = response.candidates
         if not candidates or not candidates[0].content or not candidates[0].content.parts:
-            return "（回答を取得できませんでした）"
+            return "(Could not get an answer)"
 
         part = candidates[0].content.parts[0]
 
         if part.function_call:
-            # Acting: ツールを実行する
+            # Acting: execute the tool
             func_name = part.function_call.name
             func_args = dict(part.function_call.args)
             print(f"  → Acting: {func_name}({func_args})")
 
             result = dispatch(func_name, func_args)
 
-            # Observation: 結果を表示して履歴に追加
+            # Observation: show the result and add it to the history
             if isinstance(result, list):
-                print(f"  → Observation: {len(result)}件取得")
+                print(f"  → Observation: {len(result)} retrieved")
             else:
                 print(f"  → Observation: {result}")
 
@@ -217,26 +217,26 @@ def agent(task: str, max_steps: int = 8) -> str:
             )
 
         else:
-            # 目標達成 → ループ終了
+            # Goal reached → end the loop
             text_parts = [p.text for p in candidates[0].content.parts if hasattr(p, 'text') and p.text]
-            print(f"\n[完了] {step + 1}ステップで達成")
-            return "\n".join(text_parts) if text_parts else "（回答を取得できませんでした）"
+            print(f"\n[Done] Completed in {step + 1} steps")
+            return "\n".join(text_parts) if text_parts else "(Could not get an answer)"
 
-    return "最大ステップ数に達しました。"
+    return "Reached the maximum number of steps."
 
 
 # ══════════════════════════════════════════
-# 実行
+# Run
 # ══════════════════════════════════════════
 
-# タスク①: カテゴリを調べてから検索する（複数ツールの連携）
+# Task ①: look up categories, then search (chaining multiple tools)
 print(agent(
-    "まずDBにどんなカテゴリがあるか調べて、"
-    "その後でPythonカテゴリのドキュメントを検索してください。"
+    "First check which categories exist in the DB,"
+    " then search the documents in the Python category."
 ))
 
-# タスク②: 検索してから統計も計算する（3ツールの連携）
+# Task ②: search, then compute statistics (chaining 3 tools)
 print(agent(
-    "機械学習の評価指標についてのドキュメントを検索して、"
-    "見つかったドキュメントの類似度スコアの統計情報も計算してください。"
+    "Search for documents about machine learning evaluation metrics,"
+    " and also compute statistics for the similarity scores of the documents found."
 ))
